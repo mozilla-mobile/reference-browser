@@ -14,6 +14,7 @@ def baseVersionCode = generatedVersionCode
 
 import com.android.build.api.variant.BuildConfigField
 import com.android.build.api.variant.FilterConfiguration
+import java.text.SimpleDateFormat
 
 androidComponents {
     beforeVariants(selector().all()) { variantBuilder ->
@@ -62,23 +63,25 @@ androidComponents {
 
 android {
     compileOptions {
-        sourceCompatibility = JavaVersion.toVersion(Config.jvmTargetCompatibility)
-        targetCompatibility = JavaVersion.toVersion(Config.jvmTargetCompatibility)
+        sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+        targetCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
     }
 
-    buildToolsVersion = Config.buildToolsVersion
+    buildToolsVersion = rootProject.config.buildToolsVersion
     compileSdk {
-        version = release(Config.compileSdkMajorVersion) {
-            minorApiLevel = Config.compileSdkMinorVersion
+        version = release(rootProject.config.compileSdkMajorVersion) {
+            minorApiLevel = rootProject.config.compileSdkMinorVersion
         }
     }
 
     defaultConfig {
         applicationId = "org.mozilla.reference.browser"
-        minSdk = Config.minSdkVersion
-        targetSdk = Config.targetSdkVersion
+        minSdk = rootProject.config.minSdkVersion
+        targetSdk = rootProject.config.targetSdkVersion
         versionCode = 1
-        versionName = Config.generateDebugVersionName()
+        // Year and week of year: old builds are easy to spot while the version stays the same all week, so tools
+        // like Sentry do not fill up with versions.
+        versionName = new SimpleDateFormat("1.0.yyww", Locale.US).format(new Date())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments clearPackageData: 'true'

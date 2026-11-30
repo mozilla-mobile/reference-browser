@@ -18,7 +18,7 @@ linux64-android-sdk-linux-repack:
     run:
         script: repack-android-sdk-linux.sh
         resources:
-            - buildSrc/src/main/java/Config.kt
+            - settings.gradle
         toolchain-artifact: mobile/android-sdk/android-sdk-linux.tar.xz
         toolchain-alias: android-sdk-linux
     treeherder:
@@ -39,7 +39,6 @@ linux64-android-gradle-dependencies:
         resources:
             - '*.gradle'
             - 'app/*.gradle'
-            - 'buildSrc/**'
             - 'gradle.properties'
             - 'gradle/**'
             - taskcluster/scripts/toolchain/android-gradle-dependencies.sh
