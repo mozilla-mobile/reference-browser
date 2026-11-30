@@ -41,6 +41,17 @@ pluginManagement {
 
 include ':app'
 
+gradle.projectsLoaded {
+    gradle.rootProject.ext.config = [
+        buildToolsVersion: "37.0.0",
+        compileSdkMajorVersion: 37,
+        compileSdkMinorVersion: 2,
+        minSdkVersion: 26,
+        targetSdkVersion: 37,
+        jvmTargetCompatibility: 17,
+    ]
+}
+
 def log(message) {
     logger.lifecycle("[settings] ${message}")
 }

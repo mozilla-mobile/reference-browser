@@ -3,16 +3,16 @@
 set -ex
 
 PROJECT_DIR="$(cd "$(dirname "$0")/../../.." && pwd -P)"
-CONFIG_KT="$PROJECT_DIR/buildSrc/src/main/java/Config.kt"
+SETTINGS_GRADLE="$PROJECT_DIR/settings.gradle"
 
-kotlin_const() {
-    sed -n "s/^ *const val $1 = \"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" "$CONFIG_KT"
+config_value() {
+    sed -n "s/^ *$1: \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" "$SETTINGS_GRADLE"
 }
 
-BUILD_TOOLS_VERSION="$(kotlin_const buildToolsVersion)"
-COMPILE_SDK_VERSION="$(kotlin_const compileSdkMajorVersion).$(kotlin_const compileSdkMinorVersion)"
-: "${BUILD_TOOLS_VERSION:?failed to parse buildToolsVersion from Config.kt}"
-[[ "$COMPILE_SDK_VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "failed to parse compileSdk from Config.kt: $COMPILE_SDK_VERSION" >&2; exit 1; }
+BUILD_TOOLS_VERSION="$(config_value buildToolsVersion)"
+COMPILE_SDK_VERSION="$(config_value compileSdkMajorVersion).$(config_value compileSdkMinorVersion)"
+: "${BUILD_TOOLS_VERSION:?failed to parse buildToolsVersion from settings.gradle}"
+[[ "$COMPILE_SDK_VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "failed to parse compileSdk from settings.gradle: $COMPILE_SDK_VERSION" >&2; exit 1; }
 
 export ANDROID_SDK_ROOT=$MOZ_FETCHES_DIR
 

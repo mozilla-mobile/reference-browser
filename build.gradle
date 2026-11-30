@@ -84,7 +84,7 @@ dependencyAnalysis {
 }
 
 detekt {
-    source.setFrom(files("$projectDir/app", "$projectDir/buildSrc"))
+    source.setFrom(files("$projectDir/app"))
     config.setFrom("$projectDir/config/detekt.yml")
 }
 
@@ -102,7 +102,7 @@ spotless {
     lineEndings = com.diffplug.spotless.LineEnding.UNIX
     kotlin {
         target fileTree(projectDir) {
-            include 'app/src/**/*.kt', 'buildSrc/src/**/*.kt'
+            include 'app/src/**/*.kt'
             exclude '**/build/**'
         }
         ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
