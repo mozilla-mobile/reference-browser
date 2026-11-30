@@ -26,7 +26,6 @@ import mozilla.components.concept.engine.EngineSession.TrackingProtectionPolicy
 import mozilla.components.concept.fetch.Client
 import mozilla.components.feature.addons.AddonManager
 import mozilla.components.feature.addons.amo.AMOAddonsProvider
-import mozilla.components.feature.addons.migration.DefaultSupportedAddonsChecker
 import mozilla.components.feature.addons.update.DefaultAddonUpdater
 import mozilla.components.feature.customtabs.store.CustomTabsServiceStore
 import mozilla.components.feature.downloads.DownloadMiddleware
@@ -204,13 +203,6 @@ class Core(
         } else {
             provideDefaultAddonProvider()
         }
-    }
-
-    val supportedAddonsChecker by lazy {
-        DefaultSupportedAddonsChecker(
-            context,
-            Frequency(12, TimeUnit.HOURS),
-        )
     }
 
     val fileUploadsDirCleaner: FileUploadsDirCleaner by lazy {

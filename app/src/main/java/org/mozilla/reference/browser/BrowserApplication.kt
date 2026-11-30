@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.action.SystemAction
-import mozilla.components.concept.engine.webextension.isUnsupported
 import mozilla.components.concept.push.PushProcessor
 import mozilla.components.feature.addons.update.GlobalAddonDependencyProvider
 import mozilla.components.support.AppServicesInitializer
@@ -94,16 +93,6 @@ open class BrowserApplication : Application() {
             },
             onExtensionsLoaded = { extensions ->
                 components.core.addonUpdater.registerForFutureUpdates(extensions)
-
-                val checker = components.core.supportedAddonsChecker
-                val hasUnsupportedAddons = extensions.any { it.isUnsupported() }
-                if (hasUnsupportedAddons) {
-                    checker.registerForChecks()
-                } else {
-                    // As checks are a persistent subscriptions, we have to make sure
-                    // we remove any previous subscriptions.
-                    checker.unregisterForChecks()
-                }
             },
             onUpdatePermissionRequest = components.core.addonUpdater::onUpdatePermissionRequest,
         )
