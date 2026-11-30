@@ -8,13 +8,22 @@ plugins {
     alias libs.plugins.dependency.analysis
 }
 
-apply from: "$project.rootDir/automation/gradle/versionCode.gradle"
-
-def baseVersionCode = generatedVersionCode
-
 import com.android.build.api.variant.BuildConfigField
 import com.android.build.api.variant.FilterConfiguration
 import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+
+// A "unique" versionCode for nightly builds, composed as yDDDHHmm:
+//  * y    = years since 2018, when Reference Browser was first released
+//  * DDD  = day of the year, zero-padded (one digit shorter than month + day)
+//  * HHmm = hour and minute; no seconds, so this assumes two nightly builds never start in the same minute
+// For example, September 6th 2018 at 9:41 am gives 2490941 (0-249-09-41).
+//
+// The result depends on the timezone, which is fixed on the build servers that make these builds. Debug builds
+// use a fixed versionCode instead so they do not defeat the build system's caching.
+def now = LocalDateTime.now()
+def baseVersionCode = (now.year - 2018) * 10_000_000 + now.dayOfYear * 10_000 + now.hour * 100 + now.minute
+println("Generated versionCode: $baseVersionCode")
 
 androidComponents {
     beforeVariants(selector().all()) { variantBuilder ->
