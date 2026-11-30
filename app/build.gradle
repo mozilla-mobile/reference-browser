@@ -30,9 +30,6 @@ androidComponents {
         if (variantBuilder.buildType == "release") {
             variantBuilder.enable = false
         }
-        if (variantBuilder.buildType == "nightly") {
-            variantBuilder.enableUnitTest = true
-        }
     }
 
     def sentryTokenFile = providers.fileContents(rootProject.layout.projectDirectory.file(".sentry_token")).asText

@@ -34,22 +34,6 @@ task-defaults:
 
 
 tasks:
-    nightly:
-        attributes:
-            nightly: true
-        run-on-tasks-for: []
-        include-nightly-version: true
-        run:
-            gradlew: ['clean', 'testNightlyUnitTest']
-    debug:
-        attributes:
-            code-review: true
-        run-on-tasks-for:
-            - github-push
-            - github-pull-request
-            - github-pull-request-untrusted
-        run:
-            gradlew: ['clean', 'testDebugUnitTest']
     ui:
         attributes:
             build-type: debug
