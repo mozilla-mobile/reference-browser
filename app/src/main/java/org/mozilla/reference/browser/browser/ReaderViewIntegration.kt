@@ -38,11 +38,13 @@ class ReaderViewIntegration(
 
     private val readerViewButton: BrowserToolbar.ToggleButton =
         BrowserToolbar.ToggleButton(
-            image = ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_reader_view_24)!!,
+            image = requireNotNull(ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_reader_view_24)),
             imageSelected =
-                ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_reader_view_24)!!.mutate().apply {
-                    setTint(ContextCompat.getColor(context, colorsR.color.photonBlue40))
-                },
+                requireNotNull(ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_reader_view_24))
+                    .mutate()
+                    .apply {
+                        setTint(ContextCompat.getColor(context, colorsR.color.photonBlue40))
+                    },
             contentDescription = "Enable Reader View",
             contentDescriptionSelected = "Disable Reader View",
             selected = store.state.selectedTab?.readerState?.active ?: false,

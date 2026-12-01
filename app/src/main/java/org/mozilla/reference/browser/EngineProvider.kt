@@ -36,7 +36,7 @@ object EngineProvider {
             runtime = GeckoRuntime.create(context, builder.build())
         }
 
-        return runtime!!
+        return requireNotNull(runtime)
     }
 
     /** Creates the engine on the shared runtime and installs [WebCompatFeature] on it. */

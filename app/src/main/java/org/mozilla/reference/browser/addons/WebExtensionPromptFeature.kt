@@ -37,8 +37,6 @@ class WebExtensionPromptFeature(
     private val fragmentManager: FragmentManager,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) : LifecycleAwareFeature {
-    /** Whether or not an add-on installation is in progress. */
-    private var isInstallationInProgress = false
     private var scope: CoroutineScope? = null
 
     /** Starts observing the selected session to listen for window requests and opens / closes tabs as needed. */
@@ -127,7 +125,7 @@ class WebExtensionPromptFeature(
     }
 
     private fun showPostInstallationDialog(addon: Addon) {
-        if (!isInstallationInProgress && !hasExistingAddonPostInstallationDialogFragment()) {
+        if (!hasExistingAddonPostInstallationDialogFragment()) {
             val dialog =
                 AddonInstallationDialogFragment.newInstance(
                     addon = addon,
@@ -155,7 +153,7 @@ class WebExtensionPromptFeature(
         origins: List<String> = emptyList(),
         mode: PermissionsDialogMode = PermissionsDialogMode.INSTALL,
     ) {
-        if (!isInstallationInProgress && !hasExistingPermissionDialogFragment()) {
+        if (!hasExistingPermissionDialogFragment()) {
             val dialog =
                 PermissionsDialogFragment.newInstance(
                     addon = addon,
@@ -276,7 +274,7 @@ class WebExtensionPromptFeature(
 
     @VisibleForTesting
     internal fun handleInstallationFailedRequest(exception: WebExtensionInstallException) {
-        val addonName = exception.extensionName ?: ""
+        val addonName = exception.extensionName.orEmpty()
         var title = context.getString(addonsR.string.mozac_feature_addons_cant_install_extension, "")
         val message =
             when (exception) {

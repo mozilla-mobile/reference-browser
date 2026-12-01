@@ -193,13 +193,9 @@ class ToolbarIntegration(
             setUrlBackground(ResourcesCompat.getDrawable(context.resources, R.drawable.url_background, context.theme))
         }
 
-        toolbar.edit.apply {
-            hint = context.getString(R.string.toolbar_hint)
-        }
+        toolbar.edit.hint = context.getString(R.string.toolbar_hint)
 
-        ToolbarAutocompleteFeature(toolbar).apply {
-            updateAutocompleteProviders(listOf(historyStorage, shippedDomainsProvider))
-        }
+        ToolbarAutocompleteFeature(toolbar).updateAutocompleteProviders(listOf(historyStorage, shippedDomainsProvider))
 
         ImeInsetsSynchronizer.setup(
             targetView = toolbar,

@@ -63,7 +63,7 @@ constructor(
                 onStopListener?.invoke()
             },
             onAutoComplete = { suggestion ->
-                onEditSuggestionListener?.invoke(suggestion.editSuggestion!!)
+                onEditSuggestionListener?.invoke(requireNotNull(suggestion.editSuggestion))
             },
             onScroll = { hideKeyboard() },
             onRemoveClicked = {
