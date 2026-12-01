@@ -45,7 +45,7 @@ class ExternalAppBrowserFragment : BaseBrowserFragment(), UserInteractionHandler
         super.onViewCreated(view, savedInstanceState)
 
         val manifest = this.manifest
-        val sessionId = this.sessionId
+        val sessionId = requireNotNull(this.sessionId)
 
         customTabsIntegration.bind(
             view,
@@ -56,7 +56,7 @@ class ExternalAppBrowserFragment : BaseBrowserFragment(), UserInteractionHandler
                 engineView,
                 requireComponents.useCases.sessionUseCases,
                 requireComponents.useCases.customTabsUseCases,
-                sessionId!!,
+                sessionId,
                 activity,
             ),
         )

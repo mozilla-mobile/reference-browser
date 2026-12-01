@@ -17,7 +17,8 @@ object Settings {
             .getString(
                 context.getString(R.string.pref_key_override_amo_user),
                 "",
-            ) ?: ""
+            )
+            .orEmpty()
 
     /** Empty when unset, so callers can test for an override with [isAmoCollectionOverrideConfigured]. */
     fun getOverrideAmoCollection(context: Context): String =
@@ -25,7 +26,8 @@ object Settings {
             .getString(
                 context.getString(R.string.pref_key_override_amo_collection),
                 "",
-            ) ?: ""
+            )
+            .orEmpty()
 
     /**
      * Takes effect only after a restart, because the add-on provider reads the override once per process. The settings

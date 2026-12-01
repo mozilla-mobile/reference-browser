@@ -93,7 +93,7 @@ fun navigationToolbar(interact: NavigationToolbarRobot.() -> Unit): NavigationTo
 
 private fun openTabTray() = onView(withId(tabcounterR.id.counter_box))
 
-private var numberOfOpenTabsTabCounter = onView(withId(tabcounterR.id.counter_text))
+private val numberOfOpenTabsTabCounter = onView(withId(tabcounterR.id.counter_text))
 
 private fun urlBar() = mDevice.findObject(UiSelector().resourceId("$packageName:id/mozac_browser_toolbar_url_view"))
 

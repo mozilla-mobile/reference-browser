@@ -27,7 +27,7 @@ class PictureInPictureIntegration(
     context: Context,
     private val store: BrowserStore,
     private val toolbar: BrowserToolbar,
-    private val pictureInPictureUseCases: PictureInPictureUseCases,
+    pictureInPictureUseCases: PictureInPictureUseCases,
     private val customTabId: String?,
 ) : AbstractBinding<BrowserState>(store) {
     private val hasSystemFeature by lazy {
@@ -38,8 +38,11 @@ class PictureInPictureIntegration(
 
     private val pictureInPictureButton: BrowserToolbar.ToggleButton =
         BrowserToolbar.ToggleButton(
-            image = ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_picture_in_picture_24)!!,
-            imageSelected = ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_picture_in_picture_close_24)!!,
+            image = requireNotNull(ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_picture_in_picture_24)),
+            imageSelected =
+                requireNotNull(
+                    ContextCompat.getDrawable(context, iconsR.drawable.mozac_ic_picture_in_picture_close_24),
+                ),
             contentDescription = context.getString(R.string.pip_open),
             contentDescriptionSelected = context.getString(R.string.pip_close),
             visible = { hasSystemFeature && hasMedia },

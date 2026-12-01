@@ -22,7 +22,7 @@ import org.mozilla.reference.browser.ext.components
 class CrashIntegration(
     private val context: Context,
     private val crashReporter: CrashReporter,
-    private val onCrash: (Crash) -> Unit,
+    onCrash: (Crash) -> Unit,
 ) : DefaultLifecycleObserver {
     private val receiver =
         object : BroadcastReceiver() {

@@ -60,7 +60,7 @@ import org.mozilla.reference.browser.tabs.LastTabFeature
  * Base fragment extended by [BrowserFragment] and [ExternalAppBrowserFragment]. This class only contains shared code
  * focused on the main browsing content. UI code specific to the app or to custom tabs can be found in the subclasses.
  */
-abstract class BaseBrowserFragment : Fragment(), UserInteractionHandler, ActivityResultHandler {
+open class BaseBrowserFragment : Fragment(), UserInteractionHandler, ActivityResultHandler {
     private val sessionFeature = ViewBoundFeatureWrapper<SessionFeature>()
     private val toolbarIntegration = ViewBoundFeatureWrapper<ToolbarIntegration>()
     private val contextMenuIntegration = ViewBoundFeatureWrapper<ContextMenuIntegration>()
@@ -232,25 +232,21 @@ abstract class BaseBrowserFragment : Fragment(), UserInteractionHandler, Activit
 
         val bottomToolbarHeight = resources.getDimensionPixelSize(R.dimen.browser_toolbar_height)
         engineView.setDynamicToolbarMaxHeight(bottomToolbarHeight)
-        (swipeRefresh.layoutParams as? CoordinatorLayout.LayoutParams)?.apply {
-            behavior =
-                EngineViewClippingBehavior(
-                    context = requireContext(),
-                    attrs = null,
-                    engineViewParent = swipeRefresh,
-                    topToolbarHeight = 0,
-                    bottomToolbarHeight = bottomToolbarHeight,
-                )
-        }
+        (swipeRefresh.layoutParams as? CoordinatorLayout.LayoutParams)?.behavior =
+            EngineViewClippingBehavior(
+                context = requireContext(),
+                attrs = null,
+                engineViewParent = swipeRefresh,
+                topToolbarHeight = 0,
+                bottomToolbarHeight = bottomToolbarHeight,
+            )
 
-        (toolbar.layoutParams as? CoordinatorLayout.LayoutParams)?.apply {
-            behavior =
-                EngineViewScrollingDataBehavior(
-                    engineView = engineView,
-                    dependency = toolbar,
-                    dependencyGravity = DependencyGravity.Bottom,
-                )
-        }
+        (toolbar.layoutParams as? CoordinatorLayout.LayoutParams)?.behavior =
+            EngineViewScrollingDataBehavior(
+                engineView = engineView,
+                dependency = toolbar,
+                dependencyGravity = DependencyGravity.Bottom,
+            )
 
         toolbarIntegration.bind(
             view,

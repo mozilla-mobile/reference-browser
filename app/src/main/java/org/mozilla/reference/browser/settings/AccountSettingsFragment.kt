@@ -54,7 +54,7 @@ class AccountSettingsFragment : PreferenceFragmentCompat() {
                     val pref = findPreference<Preference>(requireContext().getPreferenceKey(pref_key_sync_now))
                     pref?.title = getString(R.string.sync_now)
                     pref?.isEnabled = true
-                    updateLastSyncedTimePref(context!!, pref, failed = false)
+                    updateLastSyncedTimePref(requireContext(), pref, failed = false)
                     updateSyncEngineStates()
                 }
             }
@@ -65,7 +65,7 @@ class AccountSettingsFragment : PreferenceFragmentCompat() {
                     val pref = findPreference<Preference>(requireContext().getPreferenceKey(pref_key_sync_now))
                     pref?.title = getString(R.string.sync_now)
                     pref?.isEnabled = true
-                    updateLastSyncedTimePref(context!!, pref, failed = true)
+                    updateLastSyncedTimePref(requireContext(), pref, failed = true)
                 }
             }
         }
@@ -96,11 +96,10 @@ class AccountSettingsFragment : PreferenceFragmentCompat() {
 
         SUPPORTED_SYNC_ENGINES.forEach {
             val preferenceKey = requireContext().getPreferenceKey(it.prefId())
-            (findPreference<CheckBoxPreference>(preferenceKey) as CheckBoxPreference).apply {
-                setOnPreferenceChangeListener { _, newValue ->
-                    updateSyncEngineState(it, newValue as Boolean)
-                    true
-                }
+            val checkBox = findPreference<CheckBoxPreference>(preferenceKey) as CheckBoxPreference
+            checkBox.setOnPreferenceChangeListener { _, newValue ->
+                updateSyncEngineState(it, newValue as Boolean)
+                true
             }
         }
 

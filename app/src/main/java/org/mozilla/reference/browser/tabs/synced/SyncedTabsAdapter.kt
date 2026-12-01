@@ -62,11 +62,11 @@ class SyncedTabsAdapter(private val listener: (SyncTab) -> Unit) :
     }
 
     /** A row of the synced tabs list: either a device header or one of that device's tabs. */
-    sealed class AdapterItem {
+    sealed interface AdapterItem {
         /** Header row naming the device whose tabs follow. */
-        data class Device(val device: SyncDevice) : AdapterItem()
+        data class Device(val device: SyncDevice) : AdapterItem
 
         /** A tab open on a synced device. */
-        data class Tab(val tab: SyncTab) : AdapterItem()
+        data class Tab(val tab: SyncTab) : AdapterItem
     }
 }

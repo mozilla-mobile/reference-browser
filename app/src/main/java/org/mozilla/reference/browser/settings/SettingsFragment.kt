@@ -59,9 +59,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         super.onResume()
 
         setupPreferences()
-        getActionBarUpdater().apply {
-            updateTitle(R.string.settings)
-        }
+        getActionBarUpdater().updateTitle(R.string.settings)
     }
 
     private fun setupPreferences() {
@@ -136,9 +134,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             .replace(R.id.container, PairSettingsFragment())
             .addToBackStack(null)
             .commit()
-        getActionBarUpdater().apply {
-            updateTitle(R.string.pair_preferences)
-        }
+        getActionBarUpdater().updateTitle(R.string.pair_preferences)
         true
     }
 
@@ -148,9 +144,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             .replace(R.id.container, AccountSettingsFragment())
             .addToBackStack(null)
             .commit()
-        getActionBarUpdater().apply {
-            updateTitle(R.string.account_settings)
-        }
+        getActionBarUpdater().updateTitle(R.string.account_settings)
         true
     }
 
@@ -160,9 +154,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             .replace(R.id.container, PrivacySettingsFragment())
             .addToBackStack(null)
             .commit()
-        getActionBarUpdater().apply {
-            updateTitle(R.string.privacy_settings)
-        }
+        getActionBarUpdater().updateTitle(R.string.privacy_settings)
         true
     }
 

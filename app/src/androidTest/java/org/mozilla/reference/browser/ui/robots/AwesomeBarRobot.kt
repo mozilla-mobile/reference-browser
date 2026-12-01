@@ -20,7 +20,6 @@ import org.junit.Assert.assertTrue
 import org.mozilla.reference.browser.helpers.Constants.LONG_CLICK_DURATION
 import org.mozilla.reference.browser.helpers.TestAssetHelper.waitingTime
 import org.mozilla.reference.browser.helpers.TestHelper.packageName
-import org.mozilla.reference.browser.helpers.click
 
 /** Implementation of Robot Pattern for awesomebar. */
 class AwesomeBarRobot {
