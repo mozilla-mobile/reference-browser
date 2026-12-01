@@ -58,7 +58,7 @@ tasks:
         description: 'Running detekt over all modules'
         run:
             using: gradlew
-            gradlew: [detekt]
+            gradlew: [':app:detektDebug', ':app:detektDebugAndroidTest']
         treeherder:
             symbol: detekt
     ktfmt:
