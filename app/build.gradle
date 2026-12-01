@@ -6,6 +6,7 @@ plugins {
     alias libs.plugins.android.application
     alias libs.plugins.compose.compiler
     alias libs.plugins.dependency.analysis
+    alias libs.plugins.detekt
 }
 
 import com.android.build.api.variant.BuildConfigField
@@ -145,6 +146,11 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
     }
+}
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt.yml"))
+    buildUponDefaultConfig = true
 }
 
 // Select the Glean from GeckoView.
