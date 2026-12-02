@@ -1,9 +1,9 @@
 queue_rules:
   - name: default
     merge_conditions:
-      - status-success=pr-complete
+      - check-success=pr-complete
     queue_conditions:
-      - status-success=pr-complete
+      - check-success=pr-complete
     merge_method: rebase
     branch_protection_injection_mode: none
     merge_bot_account: jonalmeida
@@ -11,7 +11,7 @@ pull_request_rules:
   - name: MickeyMoz - Auto Merge
     conditions:
       - author=MickeyMoz
-      - status-success=pr-complete
+      - check-success=pr-complete
       - files=gradle/libs.versions.toml
     actions:
       review:
@@ -21,7 +21,7 @@ pull_request_rules:
         name: default
   - name: Needs landing - Merge
     conditions:
-      - status-success=pr-complete
+      - check-success=pr-complete
       - label=needs landing
       - "#approved-reviews-by>=1"
     actions:
