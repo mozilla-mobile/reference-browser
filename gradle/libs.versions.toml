@@ -42,7 +42,7 @@ dependency-analysis = "3.21.0"
 detekt = "2.0.0-alpha.7"
 jspecify = "1.0.1"
 ktfmt = "0.65"
-spotless = "8.11.0"
+spotless = "8.12.0"
 
 # Third Party Testing
 hamcrest = "1.3"
