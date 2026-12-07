@@ -86,6 +86,7 @@ class Core(
                         context.getPreferenceKey(R.string.pref_key_global_privacy_control),
                         false,
                     ),
+                pictureInPictureWindowAvailable = true,
             )
         EngineProvider.createEngine(context, defaultSettings)
     }
