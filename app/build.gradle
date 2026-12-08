@@ -167,6 +167,8 @@ project.configurations.configureEach {
 }
 
 dependencies {
+    implementation project(':feature-enterprise-sso')
+
     implementation libs.androidx.activity
     implementation libs.androidx.annotation
     implementation libs.androidx.appcompat
