@@ -50,6 +50,10 @@
             android:key="@string/pref_key_override_amo_collection"
             android:title="@string/preferences_customize_amo_collection"/>
 
+        <androidx.preference.Preference
+            android:key="@string/pref_key_enterprise_sso"
+            android:title="@string/preferences_enterprise_sso"/>
+
     </PreferenceCategory>
 
     <PreferenceCategory

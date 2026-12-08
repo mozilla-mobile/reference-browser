@@ -106,6 +106,20 @@
             android:label="@string/mozac_feature_addons_addons"
             android:theme="@style/AppTheme"/>
 
+        <!-- Enterprise SSO prototype. The debug build exports the debug activity for the end-to-end test. -->
+        <activity
+            android:name=".enterprise.EnterpriseSsoDebugActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/AppTheme" />
+
+        <activity
+            android:name=".enterprise.EnterpriseSsoLoginActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="@string/preferences_enterprise_sso"
+            android:theme="@style/AppTheme" />
+
         <activity
             android:name=".IntentReceiverActivity"
             android:relinquishTaskIdentity="true"

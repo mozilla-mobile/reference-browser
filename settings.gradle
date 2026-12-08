@@ -41,6 +41,10 @@ pluginManagement {
 
 include ':app'
 
+// Prototype of the Felt enterprise SSO flow. It is kept as a separate module so it can move to android-components.
+include ':feature-enterprise-sso'
+project(':feature-enterprise-sso').projectDir = file('components/feature-enterprise-sso')
+
 gradle.projectsLoaded {
     gradle.rootProject.ext.config = [
         buildToolsVersion: "37.0.0",

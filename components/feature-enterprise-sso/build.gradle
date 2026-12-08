@@ -1,0 +1,77 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Prototype of the enterprise SSO flow of the desktop Felt launcher (mozilla/enterprise-firefox,
+// toolkit/components/felt and toolkit/components/enterprise/modules/ConsoleClient.sys.mjs).
+//
+// This module must only use android-components artifacts, AndroidX and Kotlin libraries. Do not add a dependency on
+// the reference-browser app. Then it is possible to move this module to android-components without changes.
+
+plugins {
+    alias libs.plugins.android.library
+    alias libs.plugins.dependency.analysis
+    alias libs.plugins.detekt
+}
+
+android {
+    namespace = 'mozilla.components.feature.enterprise.sso'
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+        targetCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+    }
+
+    buildToolsVersion = rootProject.config.buildToolsVersion
+    compileSdk {
+        version = release(rootProject.config.compileSdkMajorVersion) {
+            minorApiLevel = rootProject.config.compileSdkMinorVersion
+        }
+    }
+
+    defaultConfig {
+        minSdk = rootProject.config.minSdkVersion
+    }
+
+    buildTypes {
+        nightly {
+            matchingFallbacks = ['release']
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        warningsAsErrors = true
+        disable += ['GradleDependency', 'AndroidGradlePluginVersion']
+    }
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt.yml"))
+    buildUponDefaultConfig = true
+}
+
+dependencies {
+    // These types are part of the public API of this module.
+    api libs.kotlinx.coroutines.core
+    api libs.mozilla.concept.engine
+    api libs.mozilla.concept.fetch
+
+    implementation libs.androidx.annotation
+    implementation libs.androidx.core.ktx
+    implementation libs.mozilla.support.base
+    implementation libs.mozilla.support.webextensions
+
+    testImplementation libs.junit
+    testImplementation libs.json
+    testImplementation libs.kotlinx.coroutines.test
+}

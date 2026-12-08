@@ -43,6 +43,8 @@
 
     <!-- Preference enabling remote debugging -->
     <string name="preferences_remote_debugging">Remote debugging via USB</string>
+    <!-- Preference that opens the debug screen of the enterprise SSO prototype. Developer tool only. -->
+    <string name="preferences_enterprise_sso" translatable="false">Enterprise SSO (prototype)</string>
 
     <!-- Preference for enabling tracking protection in normal mode -->
     <string name="preferences_tracking_protection_normal">Enable in Normal Browsing Mode</string>
