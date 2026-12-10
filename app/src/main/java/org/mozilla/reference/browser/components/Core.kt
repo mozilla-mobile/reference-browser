@@ -25,7 +25,7 @@ import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.EngineSession.TrackingProtectionPolicy
 import mozilla.components.concept.fetch.Client
 import mozilla.components.feature.addons.AddonManager
-import mozilla.components.feature.addons.amo.AMOAddonsProvider
+import mozilla.components.feature.addons.amo.AmoAddonsProvider
 import mozilla.components.feature.addons.update.DefaultAddonUpdater
 import mozilla.components.feature.customtabs.store.CustomTabsServiceStore
 import mozilla.components.feature.downloads.DownloadMiddleware
@@ -210,16 +210,16 @@ class Core(
         FileUploadsDirCleaner(scope = applicationScope) { context.cacheDir }
     }
 
-    private fun provideDefaultAddonProvider(): AMOAddonsProvider =
-        AMOAddonsProvider(
+    private fun provideDefaultAddonProvider(): AmoAddonsProvider =
+        AmoAddonsProvider(
             context = context,
             client = client,
             collectionName = "7dfae8669acc4312a65e8ba5553036",
             maxCacheAgeInMinutes = DAY_IN_MINUTES,
         )
 
-    private fun provideCustomAddonProvider(): AMOAddonsProvider =
-        AMOAddonsProvider(
+    private fun provideCustomAddonProvider(): AmoAddonsProvider =
+        AmoAddonsProvider(
             context,
             client,
             collectionUser = Settings.getOverrideAmoUser(context),
