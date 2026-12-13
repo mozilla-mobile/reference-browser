@@ -34,7 +34,6 @@ import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleException
 import mozilla.components.feature.enterprise.sso.ConsolePaths
 import mozilla.components.feature.enterprise.sso.mask
-import mozilla.components.feature.enterprise.sso.store.LoggedAction
 import mozilla.components.feature.enterprise.sso.store.SsoState
 import org.mozilla.reference.browser.ext.components
 
@@ -72,8 +71,10 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         title = "Enterprise SSO (prototype)"
         setContentView(buildLayout())
 
+        // Add the sink before handleIntent(), so that it also gets the actions of an automatic sign-in.
+        val actionLog = sso.actionLogSink.lines
         scope.launch {
-            sso.store.stateFlow.combine(sso.actionLog.entries, ::Pair).collect { (state, log) ->
+            sso.store.stateFlow.combine(actionLog, ::Pair).collect { (state, log) ->
                 render(state.sso, log)
             }
         }
@@ -144,7 +145,7 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         responseView.text = "$label\n${prettyJson(result)}"
     }
 
-    private fun render(state: SsoState, log: List<LoggedAction>) {
+    private fun render(state: SsoState, log: List<ActionLogLine>) {
         val lines = mutableListOf("device id: ${useCases.deviceIdentifier}")
         when (state) {
             SsoState.SignedOut -> lines.add(0, "state: SIGNED_OUT")
@@ -185,7 +186,7 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
             } ?: "(not sent yet)"
         val format = DateFormat.getTimeInstance(DateFormat.MEDIUM)
         actionLogView.text =
-            log.asReversed().joinToString("\n") { "${format.format(Date(it.timeMillis))}  ${it.action}" }
+            log.asReversed().joinToString("\n") { "${format.format(Date(it.timeMillis))}  ${it.message}" }
     }
 
     private fun buildLayout(): View {

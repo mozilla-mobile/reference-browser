@@ -31,7 +31,8 @@ The state is in an `EnterpriseStore` (android-components `lib-state`):
 - `EnterpriseAction` is the base action. `SsoAction` has the SSO actions.
 - `EnterpriseSsoMiddleware` sends the network requests when the state changes to `Redeeming` or `Refreshing`,
   and dispatches the results.
-- `ActionLogMiddleware` keeps a log of the dispatched actions for the debug UI. The log is not part of the state.
+- `ActionLogMiddleware` writes each dispatched action to `Log` with the tag `EnterpriseSsoAction`. It keeps no
+  state. To show the actions, add a `LogSink` (the debug UI uses `EnterpriseSsoActionLogSink`).
 
 The store runs the reducer and the middleware under one lock. The reducer enters `Redeeming` only from
 `AwaitingCallback`, and `Refreshing` only from `SignedIn`. Thus only one redemption and one refresh can run at a

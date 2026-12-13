@@ -21,6 +21,8 @@ import mozilla.components.feature.enterprise.sso.store.EnterpriseStore
 import mozilla.components.feature.enterprise.sso.store.FailureType
 import mozilla.components.feature.enterprise.sso.store.SsoAction
 import mozilla.components.feature.enterprise.sso.store.SsoState
+import mozilla.components.support.base.log.Log
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,11 +39,16 @@ class EnterpriseSsoUseCasesTest {
     private var now = 1_000_000L
     private val fake = FakeConsole()
     private val postureCalls = mutableListOf<JsonObject?>()
-    private val actionLog = ActionLogMiddleware(clock = { now })
+    private val actionLog = RecordingLogSink().also { Log.addSink(it) }
     private lateinit var store: EnterpriseStore
 
     private val sso: SsoState
         get() = store.state.sso
+
+    @After
+    fun tearDown() {
+        Log.reset()
+    }
 
     private fun TestScope.useCases(): EnterpriseSsoUseCases {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -54,7 +61,8 @@ class EnterpriseSsoUseCasesTest {
         }
         store =
             EnterpriseStore(
-                middleware = listOf(EnterpriseSsoMiddleware(clientFactory, postureProvider, this), actionLog),
+                middleware =
+                    listOf(EnterpriseSsoMiddleware(clientFactory, postureProvider, this), ActionLogMiddleware())
             )
         return EnterpriseSsoUseCases(store, clientFactory, deviceId = { "device-1" }, clock = { now })
     }
@@ -111,7 +119,7 @@ class EnterpriseSsoUseCasesTest {
 
         assertIs<SsoState.AwaitingCallback>(sso)
         assertTrue(fake.requests.isEmpty())
-        assertEquals(5, actionLog.entries.value.count { it.action is SsoAction.CallbackRejected })
+        assertEquals(5, actionLog.actions.count { it.startsWith("CallbackRejected(") })
     }
 
     @Test
@@ -152,11 +160,11 @@ class EnterpriseSsoUseCasesTest {
     @Test
     fun `cancel after the sign-in completed does nothing`() = runTest {
         val useCases = signedIn()
-        val logSize = actionLog.entries.value.size
+        val logSize = actionLog.actions.size
         useCases.cancelSignIn()
 
         assertIs<SsoState.SignedIn>(sso)
-        assertEquals(logSize, actionLog.entries.value.size)
+        assertEquals(logSize, actionLog.actions.size)
     }
 
     @Test
@@ -260,8 +268,9 @@ class EnterpriseSsoUseCasesTest {
         assertEquals("Bearer access-1", fake.requests[0].first.headers?.get("Authorization"))
         assertEquals("refresh_token", parseJson(fake.requests[1].second).string("grant_type"))
         assertEquals("Bearer access-2", fake.requests[2].first.headers?.get("Authorization"))
-        val completed = actionLog.entries.value.mapNotNull { it.action as? SsoAction.ConsoleCallCompleted }
-        assertEquals(listOf(200, 200), completed.map { it.status })
+        val completed = actionLog.actions.filter { it.startsWith("ConsoleCallCompleted(") }
+        assertEquals(2, completed.size)
+        assertTrue(completed.toString(), completed.all { it.endsWith("status=200)") })
     }
 
     @Test
@@ -273,7 +282,7 @@ class EnterpriseSsoUseCasesTest {
         val (request, _) = fake.requests.last()
         assertEquals("https://console.example.com/sso/logout", request.url)
         assertEquals("", fake.accessToken)
-        assertEquals(SsoAction.SignOutCompleted(200), actionLog.entries.value.last().action)
+        assertEquals(SsoAction.SignOutCompleted(200).toString(), actionLog.actions.last())
     }
 
     @Test
@@ -304,7 +313,7 @@ class EnterpriseSsoUseCasesTest {
         val useCases = signedIn()
         useCases.refreshNow()
 
-        val texts = actionLog.entries.value.map { it.action.toString() } + sso.toString()
+        val texts = actionLog.actions + sso.toString()
         for (secret in listOf("ott-1", "access-1", "refresh-1", "access-2", "refresh-2")) {
             assertFalse("$secret in $texts", texts.any { it.contains(secret) })
         }

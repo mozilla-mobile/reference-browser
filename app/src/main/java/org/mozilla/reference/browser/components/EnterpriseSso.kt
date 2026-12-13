@@ -17,6 +17,8 @@ import mozilla.components.feature.enterprise.sso.EnterpriseSsoUseCases
 import mozilla.components.feature.enterprise.sso.store.ActionLogMiddleware
 import mozilla.components.feature.enterprise.sso.store.EnterpriseSsoMiddleware
 import mozilla.components.feature.enterprise.sso.store.EnterpriseStore
+import mozilla.components.support.base.log.Log
+import org.mozilla.reference.browser.enterprise.EnterpriseSsoActionLogSink
 
 /** Component group for the enterprise SSO prototype (`feature-enterprise-sso`). */
 class EnterpriseSso(
@@ -27,8 +29,11 @@ class EnterpriseSso(
 ) {
     private val clientFactory: (ConsoleConfig) -> ConsoleClient = { config -> ConsoleClient(client, config) }
 
-    /** A log of the dispatched actions, for the debug UI. */
-    val actionLog by lazy { ActionLogMiddleware() }
+    /**
+     * Keeps the dispatched actions for the debug screen. The first use adds it to `Log`. `Log` has no function to
+     * remove a sink, so there is only one instance.
+     */
+    val actionLogSink by lazy { EnterpriseSsoActionLogSink().also { Log.addSink(it) } }
 
     /** Holds the SSO state. The session tokens are kept in memory only. */
     val store by lazy {
@@ -36,7 +41,7 @@ class EnterpriseSso(
             middleware =
                 listOf(
                     EnterpriseSsoMiddleware(clientFactory, AndroidDevicePostureProvider(context), applicationScope),
-                    actionLog,
+                    ActionLogMiddleware(),
                 ),
         )
     }
