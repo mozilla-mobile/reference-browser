@@ -13,18 +13,18 @@ import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.webextensions.BuiltInWebExtensionController
 
 /**
- * Reads the one-time token from the console SSO callback page and gives it to [manager].
+ * Reads the one-time token from the console SSO callback page and gives it to [useCases].
  *
  * A built-in web extension does the work of the desktop `FeltWindowChild` JSWindowActor. Its content script reads the
- * `#token_data` element of `<console>/sso/callback` pages and sends the text through native messaging. The manager
- * accepts the data only if the sender URL is the callback page of the console.
+ * `#token_data` element of `<console>/sso/callback` pages and sends the text through native messaging. The use cases
+ * accept the data only if the sender URL is the callback page of the console.
  *
  * @param runtime the runtime to install the extension in.
- * @param manager receives the callback data.
+ * @param useCases receives the callback data.
  */
 class EnterpriseSsoCallbackFeature(
     private val runtime: WebExtensionRuntime,
-    private val manager: EnterpriseSsoManager,
+    private val useCases: EnterpriseSsoUseCases,
 ) {
     private val logger = Logger("EnterpriseSso")
 
@@ -51,7 +51,7 @@ class EnterpriseSsoCallbackFeature(
                 logger.warn("Unexpected message from the SSO callback script")
                 return
             }
-            manager.onCallbackPage(port.senderUrl(), payload.data)
+            useCases.onCallbackPage(port.senderUrl(), payload.data)
         }
     }
 

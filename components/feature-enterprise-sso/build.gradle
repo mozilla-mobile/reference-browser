@@ -67,6 +67,7 @@ dependencies {
     api libs.kotlinx.serialization.json
     api libs.mozilla.concept.engine
     api libs.mozilla.concept.fetch
+    api libs.mozilla.lib.state
 
     implementation libs.androidx.annotation
     implementation libs.androidx.core.ktx
@@ -75,5 +76,6 @@ dependencies {
     implementation libs.mozilla.support.webextensions
 
     testImplementation libs.junit
+    testImplementation libs.kotlin.test
     testImplementation libs.kotlinx.coroutines.test
 }

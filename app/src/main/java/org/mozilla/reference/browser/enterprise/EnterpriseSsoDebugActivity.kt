@@ -33,14 +33,15 @@ import kotlinx.serialization.json.JsonObject
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleException
 import mozilla.components.feature.enterprise.sso.ConsolePaths
-import mozilla.components.feature.enterprise.sso.SsoEvent
-import mozilla.components.feature.enterprise.sso.SsoState
 import mozilla.components.feature.enterprise.sso.mask
+import mozilla.components.feature.enterprise.sso.store.LoggedAction
+import mozilla.components.feature.enterprise.sso.store.SsoState
 import org.mozilla.reference.browser.ext.components
 
 /**
- * Debug UI for the enterprise SSO prototype. It shows the SSO state, the masked tokens, the posture that was sent, the
- * console responses and an event log. The text is not localized because this screen is for developers only.
+ * Debug UI for the enterprise SSO prototype. It shows the SSO state of the store, the masked tokens, the posture that
+ * was sent, the console responses and the log of dispatched actions. The text is not localized because this screen is
+ * for developers only.
  *
  * For automated tests, these intent extras are accepted (the debug build exports this activity):
  * - `console_url` and `email` fill in the fields.
@@ -51,8 +52,11 @@ import org.mozilla.reference.browser.ext.components
 @SuppressLint("SetTextI18n")
 class EnterpriseSsoDebugActivity : AppCompatActivity() {
     private val scope = MainScope()
-    private val manager
-        get() = components.enterpriseSso.manager
+    private val sso
+        get() = components.enterpriseSso
+
+    private val useCases
+        get() = sso.useCases
 
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
@@ -61,7 +65,7 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
     private lateinit var stateView: TextView
     private lateinit var responseView: TextView
     private lateinit var postureView: TextView
-    private lateinit var eventsView: TextView
+    private lateinit var actionLogView: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,7 +73,9 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         setContentView(buildLayout())
 
         scope.launch {
-            manager.state.combine(manager.events, ::Pair).collect { (state, events) -> render(state, events) }
+            sso.store.stateFlow.combine(sso.actionLog.entries, ::Pair).collect { (state, log) ->
+                render(state.sso, log)
+            }
         }
         handleIntent(intent)
     }
@@ -90,7 +96,7 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         val autoVerify = intent.getBooleanExtra(EXTRA_AUTO_VERIFY, false)
         if (intent.getBooleanExtra(EXTRA_AUTO_SIGN_IN, false)) signIn()
         if (autoVerify) scope.launch { verify() }
-        if (intent.getBooleanExtra(EXTRA_AUTO_SIGN_OUT, false)) scope.launch { manager.signOut() }
+        if (intent.getBooleanExtra(EXTRA_AUTO_SIGN_OUT, false)) scope.launch { useCases.signOut() }
     }
 
     private fun signIn() {
@@ -106,20 +112,20 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
             putString(EXTRA_CONSOLE_URL, console.baseUrl)
             putString(EXTRA_EMAIL, email)
         }
-        val loginUrl = manager.beginSignIn(console, email)
+        val loginUrl = useCases.beginSignIn(console, email)
         startActivity(EnterpriseSsoLoginActivity.intent(this, loginUrl))
     }
 
     /** Waits for the sign-in to complete, then checks the access token, the refresh and the rotated access token. */
     private suspend fun verify() {
-        val state = manager.state.first { it is SsoState.SignedIn || it is SsoState.Failed }
+        val state = sso.store.stateFlow.first { it.sso is SsoState.SignedIn || it.sso is SsoState.Failed }.sso
         if (state !is SsoState.SignedIn) return
         call("GET ${ConsolePaths.WHOAMI}") {
-            manager.callConsole(ConsolePaths.WHOAMI).let { "HTTP ${it.status}\n${it.body}" }
+            useCases.callConsole(ConsolePaths.WHOAMI).let { "HTTP ${it.status}\n${it.body}" }
         }
-        call("Refresh") { manager.refreshNow().toString() }
+        call("Refresh") { useCases.refreshNow().toString() }
         call("GET ${ConsolePaths.WHOAMI} (after refresh)") {
-            manager.callConsole(ConsolePaths.WHOAMI).let { "HTTP ${it.status}\n${it.body}" }
+            useCases.callConsole(ConsolePaths.WHOAMI).let { "HTTP ${it.status}\n${it.body}" }
         }
         responseView.append("\n\nverify: done")
     }
@@ -138,8 +144,8 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         responseView.text = "$label\n${prettyJson(result)}"
     }
 
-    private fun render(state: SsoState, events: List<SsoEvent>) {
-        val lines = mutableListOf("device id: ${manager.deviceIdentifier}")
+    private fun render(state: SsoState, log: List<LoggedAction>) {
+        val lines = mutableListOf("device id: ${useCases.deviceIdentifier}")
         when (state) {
             SsoState.SignedOut -> lines.add(0, "state: SIGNED_OUT")
             is SsoState.AwaitingCallback -> {
@@ -165,8 +171,10 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
                 lines += "refresh count: ${state.refreshCount}"
                 lines += "posture config: ${state.tokens.postureConfig ?: "none"}"
             }
+            SsoState.Refreshing -> lines.add(0, "state: REFRESHING")
             is SsoState.Failed -> {
                 lines.add(0, "state: FAILED")
+                lines += "type: ${state.type}"
                 lines += "reason: ${state.reason}"
             }
         }
@@ -176,8 +184,8 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
                 prettyPrinter.encodeToString(JsonObject.serializer(), it)
             } ?: "(not sent yet)"
         val format = DateFormat.getTimeInstance(DateFormat.MEDIUM)
-        eventsView.text =
-            events.asReversed().joinToString("\n") { "${format.format(Date(it.timeMillis))}  ${it.message}" }
+        actionLogView.text =
+            log.asReversed().joinToString("\n") { "${format.format(Date(it.timeMillis))}  ${it.action}" }
     }
 
     private fun buildLayout(): View {
@@ -206,11 +214,11 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         val actions =
             listOf<Pair<String, () -> Unit>>(
                 "Sign in" to { signIn() },
-                "Refresh tokens" to { scope.launch { call("Refresh") { manager.refreshNow().toString() } } },
+                "Refresh tokens" to { scope.launch { call("Refresh") { useCases.refreshNow().toString() } } },
                 "GET whoami" to { consoleCall(ConsolePaths.WHOAMI) },
                 "GET config" to { consoleCall(ConsolePaths.CONFIG) },
                 "GET policies" to { consoleCall(ConsolePaths.POLICIES) },
-                "Sign out" to { scope.launch { manager.signOut() } },
+                "Sign out" to { scope.launch { useCases.signOut() } },
             )
         actions.chunked(BUTTONS_PER_ROW).forEach { row ->
             val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -230,13 +238,13 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         stateView = section(column, "Session")
         responseView = section(column, "Last console response")
         postureView = section(column, "Last posture sent")
-        eventsView = section(column, "Events (newest first)")
+        actionLogView = section(column, "Dispatched actions (newest first)")
 
         return ScrollView(this).apply { addView(column) }
     }
 
     private fun consoleCall(path: String) {
-        scope.launch { call("GET $path") { manager.callConsole(path).let { "HTTP ${it.status}\n${it.body}" } } }
+        scope.launch { call("GET $path") { useCases.callConsole(path).let { "HTTP ${it.status}\n${it.body}" } } }
     }
 
     private fun section(parent: LinearLayout, title: String): TextView {

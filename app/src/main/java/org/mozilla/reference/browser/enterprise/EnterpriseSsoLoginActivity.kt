@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mozilla.components.concept.engine.EngineSession
 import mozilla.components.concept.engine.EngineView
-import mozilla.components.feature.enterprise.sso.SsoState
+import mozilla.components.feature.enterprise.sso.store.SsoState
 import org.mozilla.reference.browser.ext.components
 
 /**
@@ -36,7 +36,7 @@ class EnterpriseSsoLoginActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val loginUrl = intent.getStringExtra(EXTRA_LOGIN_URL)
         val sso = components.enterpriseSso
-        if (loginUrl == null || sso.manager.state.value !is SsoState.AwaitingCallback) {
+        if (loginUrl == null || sso.store.state.sso !is SsoState.AwaitingCallback) {
             finish()
             return
         }
@@ -51,7 +51,7 @@ class EnterpriseSsoLoginActivity : AppCompatActivity() {
         session.loadUrl(loginUrl)
 
         scope.launch {
-            sso.manager.state.first { it !is SsoState.AwaitingCallback }
+            sso.store.stateFlow.first { it.sso !is SsoState.AwaitingCallback }
             finish()
         }
     }
@@ -62,7 +62,7 @@ class EnterpriseSsoLoginActivity : AppCompatActivity() {
         if (::session.isInitialized) {
             engineView.release()
             session.close()
-            if (isFinishing) components.enterpriseSso.manager.cancelSignIn()
+            if (isFinishing) components.enterpriseSso.useCases.cancelSignIn()
         }
     }
 
