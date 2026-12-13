@@ -10,7 +10,10 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +29,7 @@ class EnterpriseSsoManagerTest {
 
     private var now = 1_000_000L
     private val fake = FakeConsole()
-    private val postureCalls = mutableListOf<JSONObject?>()
+    private val postureCalls = mutableListOf<JsonObject?>()
 
     private fun TestScope.manager(): EnterpriseSsoManager {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -34,7 +37,7 @@ class EnterpriseSsoManagerTest {
             clientFactory = { ConsoleClient(fake, it, clock = { now }, ioDispatcher = dispatcher) },
             postureProvider = {
                 postureCalls += it
-                JSONObject().put("os", JSONObject().put("name", "Android"))
+                buildJsonObject { put("os", buildJsonObject { put("name", "Android") }) }
             },
             deviceId = { "device-1" },
             scope = this,
@@ -67,10 +70,12 @@ class EnterpriseSsoManagerTest {
 
         val (request, body) = fake.requests.single()
         assertEquals("https://console.example.com/api/browser/sso/token", request.url)
-        val json = JSONObject(requireNotNull(body))
-        assertEquals("one_time_token", json.getString("grant_type"))
-        assertEquals("ott-1", json.getString("one_time_token"))
-        assertEquals("Android", json.getJSONObject("posture").getJSONObject("os").getString("name"))
+        val json = parseJson(body)
+        assertEquals("one_time_token", json.string("grant_type"))
+        assertEquals("ott-1", json.string("one_time_token"))
+        assertEquals("Android", json["posture"]?.jsonObject?.get("os")?.jsonObject?.string("name"))
+        // Fields that are null are not sent.
+        assertFalse(json.containsKey("refresh_token"))
         assertNull(request.headers?.get("Authorization"))
         // The posture config of the callback goes to the posture provider.
         assertEquals("{}", postureCalls.single().toString())
@@ -124,7 +129,10 @@ class EnterpriseSsoManagerTest {
         manager.onCallbackPage(callbackUrl, tokenData)
         advanceUntilIdle()
 
-        assertEquals(SsoState.Failed("Token redemption refused (HTTP 403)"), manager.state.value)
+        assertEquals(
+            SsoState.Failed("Token redemption failed: Console refused the one-time token (HTTP 403)"),
+            manager.state.value,
+        )
     }
 
     @Test
@@ -135,10 +143,11 @@ class EnterpriseSsoManagerTest {
         now += 3600_000L - 30_000L // 30 seconds before expiry, inside the 60 second margin.
         assertEquals("access-2", manager.accessToken())
 
-        val body = JSONObject(requireNotNull(fake.requests.last().second))
-        assertEquals("refresh_token", body.getString("grant_type"))
-        assertEquals("refresh-1", body.getString("refresh_token"))
-        assertTrue(body.has("posture"))
+        val body = parseJson(fake.requests.last().second)
+        assertEquals("refresh_token", body.string("grant_type"))
+        assertEquals("refresh-1", body.string("refresh_token"))
+        assertTrue(body.containsKey("posture"))
+        assertFalse(body.containsKey("one_time_token"))
         assertEquals(1, (manager.state.value as SsoState.SignedIn).refreshCount)
     }
 
@@ -154,7 +163,7 @@ class EnterpriseSsoManagerTest {
         assertEquals("access-2", second.await())
         assertEquals(
             1,
-            fake.requests.count { JSONObject(it.second ?: "{}").optString("grant_type") == "refresh_token" },
+            fake.requests.count { parseJson(it.second).string("grant_type") == "refresh_token" },
         )
     }
 
@@ -201,7 +210,7 @@ class EnterpriseSsoManagerTest {
         assertEquals(200, response.status)
         assertEquals(3, fake.requests.size)
         assertEquals("Bearer access-1", fake.requests[0].first.headers?.get("Authorization"))
-        assertEquals("refresh_token", JSONObject(requireNotNull(fake.requests[1].second)).getString("grant_type"))
+        assertEquals("refresh_token", parseJson(fake.requests[1].second).string("grant_type"))
         assertEquals("Bearer access-2", fake.requests[2].first.headers?.get("Authorization"))
     }
 
@@ -222,6 +231,37 @@ class EnterpriseSsoManagerTest {
         val text = (manager.state.value as SsoState.SignedIn).tokens.toString()
         assertFalse(text.contains("refresh-1"))
         assertFalse(manager.events.value.any { it.message.contains("ott-1") || it.message.contains("access-1") })
+    }
+
+    @Test
+    fun `invalid token response fails the sign-in`() = runTest {
+        val manager = manager()
+        fake.tokenBodyOverride = """{"access_token":"a"}"""
+        manager.beginSignIn(console, "nobody@example.com")
+        manager.onCallbackPage(callbackUrl, tokenData)
+        advanceUntilIdle()
+
+        val state = manager.state.value as SsoState.Failed
+        assertTrue(state.reason, state.reason.startsWith("Token redemption failed: Invalid token response"))
+    }
+
+    @Test
+    fun `callback data with null or unknown fields is parsed`() {
+        val data =
+            SsoCallbackData.parse("""{"one_time_token":"t","user_id":"u","email":null,"posture":null,"extra":1}""")
+        assertEquals(SsoCallbackData("t", "u", null, null), data)
+        assertNull(SsoCallbackData.parse("""{"one_time_token":"t","user_id":null}"""))
+        assertNull(SsoCallbackData.parse("""["not", "an", "object"]"""))
+    }
+
+    @Test
+    fun `callback script message is parsed from its JSON text`() {
+        // GeckoView gives an org.json object. Only its JSON text form is used, so a string stands in for it here.
+        val message = """{"type":"token_data","data":"{\"one_time_token\":\"t\"}"}"""
+        val parsed = EnterpriseSsoCallbackFeature.parseMessage(message)
+        assertEquals("token_data", parsed?.type)
+        assertEquals("""{"one_time_token":"t"}""", parsed?.data)
+        assertNull(EnterpriseSsoCallbackFeature.parseMessage("not json"))
     }
 
     private suspend fun TestScope.signedIn(): EnterpriseSsoManager {

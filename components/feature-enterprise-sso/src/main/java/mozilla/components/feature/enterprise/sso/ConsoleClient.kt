@@ -9,10 +9,10 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.fetch.MutableHeaders
 import mozilla.components.concept.fetch.Request
-import org.json.JSONObject
 
 /**
  * Makes the HTTP calls to the enterprise console. The requests are the same as the requests of `ConsoleClient` in
@@ -54,17 +54,13 @@ class ConsoleClient(
      * @throws ConsoleException if the console refuses the request.
      * @throws IOException if there is a network error.
      */
-    suspend fun redeemOneTimeToken(oneTimeToken: String, posture: JSONObject?): ConsoleTokens {
-        val body =
-            JSONObject()
-                .put("grant_type", "one_time_token")
-                .put("one_time_token", oneTimeToken)
-                .put("posture", posture ?: JSONObject.NULL)
-        val response = send(ConsolePaths.TOKEN, Request.Method.POST, body = body)
+    suspend fun redeemOneTimeToken(oneTimeToken: String, posture: JsonObject): ConsoleTokens {
+        val body = TokenRequest(grantType = "one_time_token", oneTimeToken = oneTimeToken, posture = posture)
+        val response = send(ConsolePaths.TOKEN, Request.Method.POST, body = consoleJson.encodeToString(body))
         if (!response.isSuccess) {
-            throw ConsoleException(response.status, "One-time-token redemption failed (${response.status})")
+            throw ConsoleException(response.status, "Console refused the one-time token (HTTP ${response.status})")
         }
-        return ConsoleTokens.parse(response.body, clock())
+        return ConsoleTokens.parse(response, clock())
     }
 
     /**
@@ -75,16 +71,15 @@ class ConsoleClient(
      * @throws ConsoleException for other HTTP errors.
      * @throws IOException if there is a network error.
      */
-    suspend fun refreshTokens(refreshToken: String, posture: JSONObject?): ConsoleTokens {
-        val body = JSONObject().put("grant_type", "refresh_token").put("refresh_token", refreshToken)
-        if (posture != null) body.put("posture", posture)
-        val response = send(ConsolePaths.TOKEN, Request.Method.POST, body = body)
+    suspend fun refreshTokens(refreshToken: String, posture: JsonObject?): ConsoleTokens {
+        val body = TokenRequest(grantType = "refresh_token", refreshToken = refreshToken, posture = posture)
+        val response = send(ConsolePaths.TOKEN, Request.Method.POST, body = consoleJson.encodeToString(body))
         when {
             response.status == HTTP_UNAUTHORIZED || response.status == HTTP_FORBIDDEN ->
                 throw ReauthRequiredException(response.status, "Invalid refresh token (${response.status})")
             !response.isSuccess -> throw ConsoleException(response.status, "Token refresh failed (${response.status})")
         }
-        return ConsoleTokens.parse(response.body, clock())
+        return ConsoleTokens.parse(response, clock())
     }
 
     /** Sends an authenticated GET request to [path]. */
@@ -92,17 +87,18 @@ class ConsoleClient(
         send(path, Request.Method.GET, accessToken = accessToken)
 
     /** Sends an authenticated POST request with a JSON [body] to [path]. */
-    suspend fun post(path: String, accessToken: String, body: JSONObject): ConsoleResponse =
-        send(path, Request.Method.POST, accessToken = accessToken, body = body)
+    suspend fun post(path: String, accessToken: String, body: JsonObject): ConsoleResponse =
+        send(path, Request.Method.POST, accessToken = accessToken, body = body.toString())
 
     /** Tells the console to end the session. */
-    suspend fun logout(accessToken: String): ConsoleResponse = post(ConsolePaths.SSO_LOGOUT, accessToken, JSONObject())
+    suspend fun logout(accessToken: String): ConsoleResponse =
+        post(ConsolePaths.SSO_LOGOUT, accessToken, JsonObject(emptyMap()))
 
     private suspend fun send(
         path: String,
         method: Request.Method,
         accessToken: String? = null,
-        body: JSONObject? = null,
+        body: String? = null,
     ): ConsoleResponse =
         withContext(ioDispatcher) {
             val headers = MutableHeaders("Accept" to "application/json")
@@ -115,7 +111,7 @@ class ConsoleClient(
                     headers = headers,
                     connectTimeout = TIMEOUT_SECONDS to TimeUnit.SECONDS,
                     readTimeout = TIMEOUT_SECONDS to TimeUnit.SECONDS,
-                    body = body?.let { Request.Body.fromString(it.toString()) },
+                    body = body?.let { Request.Body.fromString(it) },
                     useCaches = false,
                 )
             client.fetch(request).use { response ->

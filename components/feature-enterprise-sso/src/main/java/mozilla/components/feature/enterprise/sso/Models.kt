@@ -4,8 +4,7 @@
 
 package mozilla.components.feature.enterprise.sso
 
-import org.json.JSONException
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The data that the console puts in the `#token_data` element of the SSO callback page.
@@ -20,7 +19,7 @@ data class SsoCallbackData(
     val oneTimeToken: String,
     val userId: String,
     val email: String?,
-    val postureConfig: JSONObject?,
+    val postureConfig: JsonObject?,
 ) {
     override fun toString(): String =
         "SsoCallbackData(oneTimeToken=${mask(oneTimeToken)}, userId=$userId, email=$email)"
@@ -32,20 +31,20 @@ data class SsoCallbackData(
          * rules.
          */
         fun parse(raw: String): SsoCallbackData? {
-            val json =
+            val payload =
                 try {
-                    JSONObject(raw)
-                } catch (_: JSONException) {
+                    consoleJson.decodeFromString<TokenDataPayload>(raw)
+                } catch (_: IllegalArgumentException) {
+                    // SerializationException is a subclass of IllegalArgumentException.
                     return null
                 }
-            val token = json.optString("one_time_token", "")
-            val userId = json.optStringOrNull("user_id")
-            if (token.isEmpty() || userId.isNullOrEmpty()) return null
+            val userId = payload.userId
+            if (payload.oneTimeToken.isEmpty() || userId.isNullOrEmpty()) return null
             return SsoCallbackData(
-                oneTimeToken = token,
+                oneTimeToken = payload.oneTimeToken,
                 userId = userId,
-                email = json.optStringOrNull("email"),
-                postureConfig = json.optJSONObject("posture"),
+                email = payload.email,
+                postureConfig = payload.posture,
             )
         }
     }
@@ -65,7 +64,7 @@ data class ConsoleTokens(
     val refreshToken: String,
     val tokenType: String,
     val expiresAtMillis: Long,
-    val postureConfig: JSONObject?,
+    val postureConfig: JsonObject?,
 ) {
     /** Returns true if [accessToken] expires in less than [marginMillis] after [nowMillis]. */
     fun expiresSoon(nowMillis: Long, marginMillis: Long): Boolean = expiresAtMillis - nowMillis < marginMillis
@@ -75,16 +74,25 @@ data class ConsoleTokens(
             "tokenType=$tokenType, expiresAtMillis=$expiresAtMillis)"
 
     internal companion object {
-        /** Parses a token endpoint response. [nowMillis] is the time when the response was received. */
-        fun parse(body: String, nowMillis: Long): ConsoleTokens {
-            val json = JSONObject(body)
-            val expiresIn = json.getLong("expires_in")
+        /**
+         * Parses a token endpoint response. [nowMillis] is the time when the response was received.
+         *
+         * @throws ConsoleException if the response is not a valid token response.
+         */
+        fun parse(response: ConsoleResponse, nowMillis: Long): ConsoleTokens {
+            val payload =
+                try {
+                    consoleJson.decodeFromString<TokenResponse>(response.body)
+                } catch (e: IllegalArgumentException) {
+                    // SerializationException is a subclass of IllegalArgumentException.
+                    throw ConsoleException(response.status, "Invalid token response: ${e.message}")
+                }
             return ConsoleTokens(
-                accessToken = json.getString("access_token"),
-                refreshToken = json.getString("refresh_token"),
-                tokenType = json.optString("token_type", "Bearer"),
-                expiresAtMillis = nowMillis + expiresIn * MILLIS_PER_SECOND,
-                postureConfig = json.optJSONObject("posture"),
+                accessToken = payload.accessToken,
+                refreshToken = payload.refreshToken,
+                tokenType = payload.tokenType,
+                expiresAtMillis = nowMillis + payload.expiresIn * MILLIS_PER_SECOND,
+                postureConfig = payload.posture,
             )
         }
     }
@@ -109,8 +117,6 @@ class ReauthRequiredException(status: Int, message: String) : ConsoleException(s
 /** Returns the first [visible] characters of a secret and hides the remaining characters. */
 fun mask(secret: String, visible: Int = 6): String =
     if (secret.length <= visible) "***" else secret.take(visible) + "…(" + secret.length + " chars)"
-
-private fun JSONObject.optStringOrNull(key: String): String? = if (isNull(key)) null else optString(key)
 
 internal const val MILLIS_PER_SECOND = 1000L
 private val SUCCESS_RANGE = 200..299

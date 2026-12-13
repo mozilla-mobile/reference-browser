@@ -194,6 +194,8 @@ dependencies {
     implementation libs.google.material
     implementation libs.jspecify
     implementation libs.kotlinx.coroutines.core
+    implementation libs.kotlinx.serialization.core
+    implementation libs.kotlinx.serialization.json
 
     implementation libs.mozilla.browser.domains
     implementation libs.mozilla.browser.engine.gecko

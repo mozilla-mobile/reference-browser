@@ -12,6 +12,7 @@ plugins {
     alias libs.plugins.android.library
     alias libs.plugins.dependency.analysis
     alias libs.plugins.detekt
+    alias libs.plugins.kotlin.serialization
 }
 
 android {
@@ -63,15 +64,16 @@ detekt {
 dependencies {
     // These types are part of the public API of this module.
     api libs.kotlinx.coroutines.core
+    api libs.kotlinx.serialization.json
     api libs.mozilla.concept.engine
     api libs.mozilla.concept.fetch
 
     implementation libs.androidx.annotation
     implementation libs.androidx.core.ktx
+    implementation libs.kotlinx.serialization.core
     implementation libs.mozilla.support.base
     implementation libs.mozilla.support.webextensions
 
     testImplementation libs.junit
-    testImplementation libs.json
     testImplementation libs.kotlinx.coroutines.test
 }

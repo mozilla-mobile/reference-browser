@@ -4,11 +4,18 @@
 
 package mozilla.components.feature.enterprise.sso
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import mozilla.components.concept.fetch.Client
 import mozilla.components.concept.fetch.MutableHeaders
 import mozilla.components.concept.fetch.Request
 import mozilla.components.concept.fetch.Response
-import org.json.JSONObject
 
 /**
  * A [Client] that acts as the console. It has the same rules as `ConsoleHttpHandler` in enterprise-firefox
@@ -21,6 +28,7 @@ class FakeConsole : Client() {
     var refreshToken = ""
     var expiresIn = 3600L
     var tokenStatusOverride: Int? = null
+    var tokenBodyOverride: String? = null
     private var counter = 0
 
     override fun fetch(request: Request): Response {
@@ -28,8 +36,9 @@ class FakeConsole : Client() {
         requests += request to body
         val path = request.url.substringAfter("://").substringAfter('/').let { "/" + it.substringBefore('?') }
         return when (path) {
-            ConsolePaths.TOKEN -> token(JSONObject(requireNotNull(body)))
-            ConsolePaths.WHOAMI -> authenticated(request) { JSONObject().put("email", "nobody@example.com").toString() }
+            ConsolePaths.TOKEN -> token(parseJson(body))
+            ConsolePaths.WHOAMI ->
+                authenticated(request) { buildJsonObject { put("email", "nobody@example.com") }.toString() }
             ConsolePaths.SSO_LOGOUT ->
                 authenticated(request) {
                     accessToken = ""
@@ -40,29 +49,32 @@ class FakeConsole : Client() {
         }
     }
 
-    private fun token(json: JSONObject): Response {
+    private fun token(json: JsonObject): Response {
         val request = Request(ConsolePaths.TOKEN)
-        tokenStatusOverride?.let {
-            return response(request, it, "")
-        }
+        val forced =
+            tokenStatusOverride?.let { response(request, it, "") }
+                ?: tokenBodyOverride?.let { response(request, 200, it) }
+        if (forced != null) return forced
+        val grantType = json.string("grant_type")
         val valid =
-            when (json.getString("grant_type")) {
-                "one_time_token" -> json.getString("one_time_token") == oneTimeToken
-                "refresh_token" -> refreshToken.isNotEmpty() && json.getString("refresh_token") == refreshToken
+            when (grantType) {
+                "one_time_token" -> json.string("one_time_token") == oneTimeToken
+                "refresh_token" -> refreshToken.isNotEmpty() && json.string("refresh_token") == refreshToken
                 else -> false
             }
         if (!valid) return response(request, 401, "")
-        if (json.getString("grant_type") == "one_time_token") oneTimeToken = null
+        if (grantType == "one_time_token") oneTimeToken = null
         counter++
         accessToken = "access-$counter"
         refreshToken = "refresh-$counter"
-        val reply =
-            JSONObject()
-                .put("access_token", accessToken)
-                .put("token_type", "Bearer")
-                .put("expires_in", expiresIn)
-                .put("refresh_token", refreshToken)
-                .put("posture", JSONObject().put("edr_agents", org.json.JSONArray()))
+        val reply = buildJsonObject {
+            put("access_token", accessToken)
+            put("token_type", "Bearer")
+            put("expires_in", expiresIn)
+            put("refresh_token", refreshToken)
+            put("posture", buildJsonObject { put("edr_agents", buildJsonArray {}) })
+            put("unknown_field", "a newer console can add fields")
+        }
         return response(request, 200, reply.toString())
     }
 
@@ -78,3 +90,9 @@ class FakeConsole : Client() {
     private fun response(request: Request, status: Int, body: String) =
         Response(request.url, status, MutableHeaders(), Response.Body(body.byteInputStream()))
 }
+
+/** Parses a request body. A missing body gives an empty object. */
+fun parseJson(text: String?): JsonObject = Json.parseToJsonElement(text ?: "{}").jsonObject
+
+/** Returns the string value of [key], or null if the key is missing or the value is JSON null. */
+fun JsonObject.string(key: String): String? = this[key]?.jsonPrimitive?.contentOrNull

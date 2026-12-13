@@ -133,6 +133,10 @@ def main():
         posture = state["last_posture"]
         assert posture["os"]["name"] == "Android", posture
         assert posture["clientSessionId"], posture
+        # Desktop sends the keys that do not apply as explicit nulls. The console must see the same keys.
+        for key in ("machineId", "extensions"):
+            assert key in posture and posture[key] is None, f"posture[{key!r}] must be an explicit null: {posture}"
+        assert posture["presentEdrs"] == [], posture
         assert state["unauthorized_calls"] == [], state["unauthorized_calls"]
         assert state["rejected_token_requests"] == 0, state
         print("PASS: posture has os.name=Android and a clientSessionId; no unauthorized calls")

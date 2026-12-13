@@ -11,7 +11,6 @@ import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtensionRuntime
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.webextensions.BuiltInWebExtensionController
-import org.json.JSONObject
 
 /**
  * Reads the one-time token from the console SSO callback page and gives it to [manager].
@@ -47,12 +46,12 @@ class EnterpriseSsoCallbackFeature(
 
     private inner class CallbackMessageHandler : MessageHandler {
         override fun onPortMessage(message: Any, port: Port) {
-            val json = message as? JSONObject
-            if (json?.optString("type") != MESSAGE_TYPE_TOKEN_DATA) {
+            val payload = parseMessage(message)
+            if (payload?.type != MESSAGE_TYPE_TOKEN_DATA) {
                 logger.warn("Unexpected message from the SSO callback script")
                 return
             }
-            manager.onCallbackPage(port.senderUrl(), json.optString("data"))
+            manager.onCallbackPage(port.senderUrl(), payload.data)
         }
     }
 
@@ -62,5 +61,17 @@ class EnterpriseSsoCallbackFeature(
         const val EXTENSION_URL = "resource://android/assets/extensions/enterprise-sso/"
         const val MESSAGING_ID = "mozacEnterpriseSso"
         const val MESSAGE_TYPE_TOKEN_DATA = "token_data"
+
+        /**
+         * Parses a message from the content script. GeckoView gives the message as a JSON object, and the string form
+         * of that object is the JSON text. Returns null if the message is not a valid [CallbackMessage].
+         */
+        fun parseMessage(message: Any): CallbackMessage? =
+            try {
+                consoleJson.decodeFromString<CallbackMessage>(message.toString())
+            } catch (_: IllegalArgumentException) {
+                // SerializationException is a subclass of IllegalArgumentException.
+                null
+            }
     }
 }

@@ -11,8 +11,10 @@ import android.os.Build
 import androidx.core.content.edit
 import java.util.Locale
 import java.util.UUID
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /** Collects the device posture that the client sends to the console with each token request. */
 fun interface DevicePostureProvider {
@@ -21,7 +23,7 @@ fun interface DevicePostureProvider {
      *
      * @param postureConfig the posture configuration from the console. It can tell which data to collect.
      */
-    fun collect(postureConfig: JSONObject?): JSONObject
+    fun collect(postureConfig: JsonObject?): JsonObject
 }
 
 /**
@@ -37,55 +39,37 @@ class AndroidDevicePostureProvider(
     private val context: Context,
     private val clientSessionId: String = UUID.randomUUID().toString(),
 ) : DevicePostureProvider {
-    override fun collect(postureConfig: JSONObject?): JSONObject {
+    override fun collect(postureConfig: JsonObject?): JsonObject {
         val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         val policyManager = context.getSystemService(DevicePolicyManager::class.java)
 
-        return JSONObject()
-            .put(
-                "os",
-                JSONObject()
-                    .put("name", "Android")
-                    .put("version", Build.VERSION.RELEASE)
-                    .put("sdkVersion", Build.VERSION.SDK_INT)
-                    .put("securityPatch", Build.VERSION.SECURITY_PATCH)
-                    .put("locale", Locale.getDefault().toLanguageTag()),
+        val posture =
+            AndroidDevicePosture(
+                os =
+                    PostureOs(
+                        version = Build.VERSION.RELEASE,
+                        sdkVersion = Build.VERSION.SDK_INT,
+                        securityPatch = Build.VERSION.SECURITY_PATCH,
+                        locale = Locale.getDefault().toLanguageTag(),
+                    ),
+                build =
+                    PostureBuild(
+                        id = context.packageName,
+                        version = packageInfo.versionName.orEmpty(),
+                        architecture = Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),
+                    ),
+                clientSessionId = clientSessionId,
+                diskEncryption =
+                    PostureDiskEncryption(status = encryptionStatus(policyManager?.storageEncryptionStatus)),
+                android =
+                    PostureAndroid(
+                        manufacturer = Build.MANUFACTURER,
+                        model = Build.MODEL,
+                        isDeviceSecure = keyguard?.isDeviceSecure ?: false,
+                    ),
             )
-            .put(
-                "security",
-                JSONObject()
-                    .put("antivirus", JSONObject.NULL)
-                    .put("antispyware", JSONObject.NULL)
-                    .put("firewall", JSONObject.NULL),
-            )
-            .put(
-                "build",
-                JSONObject()
-                    .put("id", context.packageName)
-                    .put("version", packageInfo.versionName ?: "")
-                    .put("architecture", Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
-            )
-            .put("network", JSONObject().put("mobileEquipmentId", "").put("interfaces", JSONObject.NULL))
-            .put("extensions", JSONObject.NULL)
-            .put("machineId", JSONObject.NULL)
-            .put("secureBootEnabled", false)
-            .put("isDomainJoined", false)
-            .put("presentEdrs", JSONArray())
-            .put("clientSessionId", clientSessionId)
-            .put(
-                "diskEncryption",
-                JSONObject()
-                    .put("status", encryptionStatus(policyManager?.storageEncryptionStatus))
-                    .put("method", JSONObject.NULL),
-            )
-            .put(
-                "android",
-                JSONObject()
-                    .put("manufacturer", Build.MANUFACTURER)
-                    .put("model", Build.MODEL)
-                    .put("isDeviceSecure", keyguard?.isDeviceSecure ?: false),
-            )
+        return postureJson.encodeToJsonElement(AndroidDevicePosture.serializer(), posture).jsonObject
     }
 
     private fun encryptionStatus(status: Int?): String =
@@ -96,7 +80,56 @@ class AndroidDevicePostureProvider(
             DevicePolicyManager.ENCRYPTION_STATUS_INACTIVE -> "disabled"
             else -> "unknown"
         }
+
+    private companion object {
+        /** Desktop sends null values explicitly (for example `"machineId": null`), so this format keeps them. */
+        val postureJson = Json { encodeDefaults = true }
+    }
 }
+
+/** The Android posture. The field names are the same as in the desktop `DevicePosture` typedef. */
+@Serializable
+internal data class AndroidDevicePosture(
+    val os: PostureOs,
+    val security: PostureSecurity = PostureSecurity(),
+    val build: PostureBuild,
+    val network: PostureNetwork = PostureNetwork(),
+    val extensions: List<JsonObject>? = null,
+    val machineId: JsonObject? = null,
+    val secureBootEnabled: Boolean = false,
+    val isDomainJoined: Boolean = false,
+    val presentEdrs: List<JsonObject> = emptyList(),
+    val clientSessionId: String,
+    val diskEncryption: PostureDiskEncryption,
+    val android: PostureAndroid,
+)
+
+@Serializable
+internal data class PostureOs(
+    val name: String = "Android",
+    val version: String,
+    val sdkVersion: Int,
+    val securityPatch: String,
+    val locale: String,
+)
+
+/** Desktop has values only on Windows. Android has no registered security products, so all values are null. */
+@Serializable
+internal data class PostureSecurity(
+    val antivirus: List<String>? = null,
+    val antispyware: List<String>? = null,
+    val firewall: List<String>? = null,
+)
+
+@Serializable internal data class PostureBuild(val id: String, val version: String, val architecture: String)
+
+@Serializable internal data class PostureNetwork(val mobileEquipmentId: String = "", val interfaces: JsonObject? = null)
+
+/** [status] is one of "full", "enabled", "partial", "disabled", "in-progress" or "unknown", as on desktop. */
+@Serializable internal data class PostureDiskEncryption(val status: String, val method: String? = null)
+
+@Serializable
+internal data class PostureAndroid(val manufacturer: String, val model: String, val isDeviceSecure: Boolean)
 
 /**
  * Gives a random device identifier that stays the same for this installation. Desktop Felt keeps the same value in

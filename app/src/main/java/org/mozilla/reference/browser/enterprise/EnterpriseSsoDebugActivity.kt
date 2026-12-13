@@ -26,13 +26,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleException
 import mozilla.components.feature.enterprise.sso.ConsolePaths
 import mozilla.components.feature.enterprise.sso.SsoEvent
 import mozilla.components.feature.enterprise.sso.SsoState
 import mozilla.components.feature.enterprise.sso.mask
-import org.json.JSONObject
 import org.mozilla.reference.browser.ext.components
 
 /**
@@ -168,7 +171,10 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
             }
         }
         stateView.text = lines.joinToString("\n")
-        postureView.text = (state as? SsoState.SignedIn)?.lastPosture?.toString(2) ?: "(not sent yet)"
+        postureView.text =
+            (state as? SsoState.SignedIn)?.lastPosture?.let {
+                prettyPrinter.encodeToString(JsonObject.serializer(), it)
+            } ?: "(not sent yet)"
         val format = DateFormat.getTimeInstance(DateFormat.MEDIUM)
         eventsView.text =
             events.asReversed().joinToString("\n") { "${format.format(Date(it.timeMillis))}  ${it.message}" }
@@ -248,16 +254,19 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         }
     }
 
+    /** Formats the JSON body after the first line of [text]. Returns [text] unchanged if the body is not JSON. */
     private fun prettyJson(text: String): String {
         val body = text.substringAfter('\n', "")
         return try {
-            text.substringBefore('\n') + "\n" + JSONObject(body).toString(2)
-        } catch (_: org.json.JSONException) {
+            val element = Json.parseToJsonElement(body)
+            text.substringBefore('\n') + "\n" + prettyPrinter.encodeToString(JsonElement.serializer(), element)
+        } catch (_: SerializationException) {
             text
         }
     }
 
     companion object {
+        private val prettyPrinter = Json { prettyPrint = true }
         private const val PREFS_NAME = "enterprise_sso_debug"
         private const val EXTRA_CONSOLE_URL = "console_url"
         private const val EXTRA_EMAIL = "email"

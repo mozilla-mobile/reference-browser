@@ -13,9 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
 import mozilla.components.support.base.log.logger.Logger
-import org.json.JSONException
-import org.json.JSONObject
 
 /** The state of the enterprise SSO session. */
 sealed class SsoState {
@@ -34,7 +33,7 @@ sealed class SsoState {
         val userId: String,
         val email: String?,
         val tokens: ConsoleTokens,
-        val lastPosture: JSONObject?,
+        val lastPosture: JsonObject?,
         val refreshCount: Int,
     ) : SsoState()
 
@@ -159,11 +158,9 @@ class EnterpriseSsoManager(
                 SsoState.SignedIn(console, callback.userId, callback.email, tokens, posture, refreshCount = 0)
             log("Signed in. Access token ${mask(tokens.accessToken)}, expires at ${tokens.expiresAtMillis}")
         } catch (e: ConsoleException) {
-            fail("Token redemption refused (HTTP ${e.status})", e)
+            fail("Token redemption failed: ${e.message}", e)
         } catch (e: IOException) {
             fail("Token redemption failed: network error", e)
-        } catch (e: JSONException) {
-            fail("Token redemption failed: invalid response", e)
         }
     }
 
@@ -222,7 +219,7 @@ class EnterpriseSsoManager(
      * @param path the console path, for example [ConsolePaths.WHOAMI].
      * @param postBody the JSON body for a POST request, or null for a GET request.
      */
-    suspend fun callConsole(path: String, postBody: JSONObject? = null): ConsoleResponse {
+    suspend fun callConsole(path: String, postBody: JsonObject? = null): ConsoleResponse {
         val client = requireNotNull(consoleClient) { "No session" }
         suspend fun send(token: String) =
             if (postBody == null) client.get(path, token) else client.post(path, token, postBody)
