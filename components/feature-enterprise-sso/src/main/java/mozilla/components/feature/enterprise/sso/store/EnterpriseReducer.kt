@@ -11,23 +11,29 @@ internal fun enterpriseReducer(state: EnterpriseState, action: EnterpriseAction)
     }
 
 /**
- * Gives the next [SsoState]. Each transition is allowed only from the expected state. While a network request is in
- * progress ([SsoState.isRequestInProgress]), only the result of that request or a sign-out changes the state. A result
- * that arrives after a sign-out does not change the state.
+ * Gives the next [SsoState].
+ * - A sign-in does not start while a redemption or a refresh is in progress.
+ * - A refresh starts only from [SsoState.SignedIn] with the stale access token.
+ * - [SsoAction.SignInCancelled] and [SsoAction.SignOutCompleted] end all states.
+ * - [SsoAction.TokensIssued] and [SsoAction.Failed] apply only to the request in progress. If they arrive after a
+ *   sign-out, the state does not change.
+ * - [SsoAction.TokensRefreshed] applies in all states. If it arrives after a sign-out, the session starts again.
+ *
+ * @throws IllegalArgumentException for [SsoAction.CallbackAccepted] in a state that is not [SsoState.AwaitingCallback].
  */
 internal fun ssoReducer(state: SsoState, action: SsoAction): SsoState =
     when (action) {
         is SsoAction.SignInStarted -> {
             when (state) {
-                is SsoState.Redeeming, SsoState.Refreshing -> state
+                is SsoState.Redeeming,
+                SsoState.Refreshing -> state
                 else -> SsoState.AwaitingCallback(action.console, action.email, action.loginUrl)
             }
         }
 
         SsoAction.SignInCancelled -> SsoState.SignedOut
         is SsoAction.CallbackRejected,
-        is SsoAction.ConsoleCallCompleted,
-            -> state
+        is SsoAction.ConsoleCallCompleted -> state
 
         is SsoAction.CallbackAccepted -> {
             require(state is SsoState.AwaitingCallback)

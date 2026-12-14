@@ -32,10 +32,9 @@ class ConsoleConfigTest {
 
     @Test
     fun `invalid console addresses are refused with IllegalArgumentException`() {
-        listOf("", "not a url", "console.example.com", "ftp://console.example.com")
-            .forEach { address ->
-                assertThrows(address, IllegalArgumentException::class.java) { ConsoleConfig(address) }
-            }
+        listOf("", "not a url", "console.example.com", "ftp://console.example.com").forEach { address ->
+            assertThrows(address, IllegalArgumentException::class.java) { ConsoleConfig(address) }
+        }
     }
 
     @Test

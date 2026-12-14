@@ -48,11 +48,7 @@ data class ConsoleConfig(val baseUrl: String) {
      */
     fun isSsoCallback(url: String): Boolean {
         val candidate = url.toUri()
-        val page = candidate
-            .origin()
-            .buildUpon()
-            .encodedPath(candidate.encodedPath)
-            .build()
+        val page = candidate.origin().buildUpon().encodedPath(candidate.encodedPath).build()
         return page == ssoCallback
     }
 

@@ -63,7 +63,10 @@ sealed class SsoAction : EnterpriseAction() {
         override fun toString(): String = "RefreshRequested(staleAccessToken=${mask(staleAccessToken)})"
     }
 
-    /** The refresh completed. [session] is the session with the new tokens. */
+    /**
+     * The refresh completed. [session] is the session with the new tokens. The reducer applies it in all states, also
+     * after a sign-out.
+     */
     data class TokensRefreshed(val session: SsoState.SignedIn) : SsoAction()
 
     /** An authenticated console call completed with HTTP [status]. The state does not change. */

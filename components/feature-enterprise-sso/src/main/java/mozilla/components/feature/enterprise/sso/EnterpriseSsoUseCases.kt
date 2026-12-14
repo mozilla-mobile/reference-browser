@@ -163,8 +163,8 @@ class EnterpriseSsoUseCases(
     /**
      * Ends the session on the console and discards the tokens. The sign-out does not wait for a token redemption or a
      * token refresh. If one is in progress, the console logout is not sent, because the state has no session tokens.
-     * The result of that request is then ignored. A later version will cancel that request, so that the sign-out is
-     * clean.
+     * When the result of that request arrives, a redemption result is ignored, but a refresh result signs the user in
+     * again. A later version will cancel that request, so that the sign-out is clean.
      */
     suspend fun signOut() {
         val session = store.state.sso as? SsoState.SignedIn

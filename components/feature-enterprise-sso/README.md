@@ -41,8 +41,8 @@ time, and no `Mutex` is necessary. A caller that asks for tokens during a refres
 refresh is complete.
 
 The sign-out does not wait for a redemption or a refresh. It always ends the local session. If a request is in
-progress, the console logout is not sent, and the result of the request is ignored when it arrives. Later, the sign-out
-will cancel the request.
+progress, the console logout is not sent. When the result of the request arrives, a redemption result is ignored, but a
+refresh result signs the user in again. Later, the sign-out will cancel the request.
 
 ## Differences from desktop Felt
 

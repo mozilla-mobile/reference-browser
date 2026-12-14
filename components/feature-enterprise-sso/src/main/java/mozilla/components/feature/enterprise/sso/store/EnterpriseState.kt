@@ -23,7 +23,8 @@ data class EnterpriseState(val sso: SsoState = SsoState.SignedOut) : State
  * The normal order is [SignedOut] → [AwaitingCallback] → [Redeeming] → [SignedIn]. A token refresh goes [SignedIn] →
  * [Refreshing] → [SignedIn]. [Redeeming] and [Refreshing] also make sure that only one network request runs for the
  * one-time token and for the refresh token: the reducer enters them only from the state before, under the store lock.
- * Only the result of that network request or a sign-out leaves them. A result that arrives after a sign-out is ignored.
+ * The result of that network request, a cancel or a sign-out leaves them. After a sign-out, the result of a redemption
+ * is ignored, but the result of a refresh changes the state to [SignedIn] again.
  */
 sealed class SsoState {
     /** No session. */
