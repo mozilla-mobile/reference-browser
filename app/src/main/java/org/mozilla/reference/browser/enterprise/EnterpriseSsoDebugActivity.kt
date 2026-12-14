@@ -113,7 +113,13 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
             putString(EXTRA_CONSOLE_URL, console.baseUrl)
             putString(EXTRA_EMAIL, email)
         }
-        val loginUrl = useCases.beginSignIn(console, email)
+        val loginUrl =
+            try {
+                useCases.beginSignIn(console, email)
+            } catch (e: IllegalStateException) {
+                responseView.text = e.message
+                return
+            }
         startActivity(EnterpriseSsoLoginActivity.intent(this, loginUrl))
     }
 

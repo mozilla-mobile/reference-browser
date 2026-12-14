@@ -47,8 +47,13 @@ sealed class SsoAction : EnterpriseAction() {
         override fun toString(): String = "TokensIssued(userId=${callback.userId}, tokens=$tokens)"
     }
 
-    /** The one-time token redemption failed. */
-    data class SignInFailed(val reason: String) : SsoAction()
+    /**
+     * The network request of the step in [type] failed. Only the middleware sends it, as the result of the request.
+     *
+     * @property reason a description of the failure, for logs and debug UI.
+     * @property type the step that failed.
+     */
+    data class Failed(val reason: String, val type: FailureType) : SsoAction()
 
     /**
      * A caller needs new tokens because [staleAccessToken] expires soon or the console refused it. The refresh starts
@@ -60,9 +65,6 @@ sealed class SsoAction : EnterpriseAction() {
 
     /** The refresh completed. [session] is the session with the new tokens. */
     data class TokensRefreshed(val session: SsoState.SignedIn) : SsoAction()
-
-    /** The refresh failed. The session ends. */
-    data class RefreshFailed(val reason: String) : SsoAction()
 
     /** An authenticated console call completed with HTTP [status]. The state does not change. */
     data class ConsoleCallCompleted(

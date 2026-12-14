@@ -39,12 +39,10 @@ class EnterpriseReducerTest {
     }
 
     @Test
-    fun `sign-in start replaces all states`() {
+    fun `sign-in start replaces all states except a request in progress`() {
         for (state in allStates) {
-            assertEquals(
-                awaiting,
-                ssoReducer(state, SsoAction.SignInStarted(console, awaiting.email, awaiting.loginUrl)),
-            )
+            val next = ssoReducer(state, SsoAction.SignInStarted(console, awaiting.email, awaiting.loginUrl))
+            if (state.isRequestInProgress) assertSame(state, next) else assertEquals(awaiting, next)
         }
     }
 
@@ -86,15 +84,6 @@ class EnterpriseReducerTest {
     }
 
     @Test
-    fun `sign-in failure applies only while redeeming`() {
-        assertEquals(
-            SsoState.Failed("refused", FailureType.SignIn),
-            ssoReducer(redeeming, SsoAction.SignInFailed("refused")),
-        )
-        assertEquals(SsoState.SignedOut, ssoReducer(SsoState.SignedOut, SsoAction.SignInFailed("late")))
-    }
-
-    @Test
     fun `refresh starts only from a session with the stale access token`() {
         assertEquals(SsoState.Refreshing, ssoReducer(signedIn, SsoAction.RefreshRequested("access-1")))
         // The tokens were already replaced: no new refresh.
@@ -112,18 +101,10 @@ class EnterpriseReducerTest {
     }
 
     @Test
-    fun `refresh failure ends the session only while refreshing`() {
-        assertEquals(
-            SsoState.Failed("refused", FailureType.Refresh),
-            ssoReducer(SsoState.Refreshing, SsoAction.RefreshFailed("refused")),
-        )
-        assertEquals(SsoState.SignedOut, ssoReducer(SsoState.SignedOut, SsoAction.RefreshFailed("late")))
-    }
-
-    @Test
-    fun `sign-out ends all states`() {
+    fun `sign-out ends all states except a request in progress`() {
         for (state in allStates) {
-            assertEquals(SsoState.SignedOut, ssoReducer(state, SsoAction.SignOutCompleted(200)))
+            val next = ssoReducer(state, SsoAction.SignOutCompleted(200))
+            if (state.isRequestInProgress) assertSame(state, next) else assertEquals(SsoState.SignedOut, next)
         }
     }
 

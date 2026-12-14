@@ -11,12 +11,16 @@ internal fun enterpriseReducer(state: EnterpriseState, action: EnterpriseAction)
     }
 
 /**
- * Gives the next [SsoState]. Each transition is allowed only from the expected state. Thus an action that comes too
- * late (for example, a refresh result after a sign-out) does not change the state.
+ * Gives the next [SsoState]. Each transition is allowed only from the expected state. While a network request is in
+ * progress ([SsoState.isRequestInProgress]), only the result of that request changes the state.
  */
 internal fun ssoReducer(state: SsoState, action: SsoAction): SsoState =
     when (action) {
-        is SsoAction.SignInStarted -> SsoState.AwaitingCallback(action.console, action.email, action.loginUrl)
+        is SsoAction.SignInStarted -> if (state.isRequestInProgress) {
+            state
+        } else {
+            SsoState.AwaitingCallback(action.console, action.email, action.loginUrl)
+        }
         SsoAction.SignInCancelled -> if (state is SsoState.AwaitingCallback) {
             SsoState.SignedOut
         } else {
@@ -43,12 +47,7 @@ internal fun ssoReducer(state: SsoState, action: SsoAction): SsoState =
             } else {
                 state
             }
-        is SsoAction.SignInFailed ->
-            if (state is SsoState.Redeeming) {
-                SsoState.Failed(action.reason, FailureType.SignIn)
-            } else {
-                state
-            }
+        is SsoAction.Failed -> SsoState.Failed(action.reason, action.type)
         is SsoAction.RefreshRequested ->
             if (state is SsoState.SignedIn && state.tokens.accessToken == action.staleAccessToken) {
                 SsoState.Refreshing
@@ -60,11 +59,5 @@ internal fun ssoReducer(state: SsoState, action: SsoAction): SsoState =
         } else {
             state
         }
-        is SsoAction.RefreshFailed ->
-            if (state is SsoState.Refreshing) {
-                SsoState.Failed(action.reason, FailureType.Refresh)
-            } else {
-                state
-            }
-        is SsoAction.SignOutCompleted -> SsoState.SignedOut
+        is SsoAction.SignOutCompleted -> if (state.isRequestInProgress) state else SsoState.SignedOut
     }

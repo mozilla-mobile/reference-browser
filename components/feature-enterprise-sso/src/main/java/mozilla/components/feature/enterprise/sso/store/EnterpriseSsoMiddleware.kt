@@ -52,7 +52,7 @@ class EnterpriseSsoMiddleware(
     }
 
     private fun redeem(store: Store<EnterpriseState, EnterpriseAction>, redeeming: SsoState.Redeeming) =
-        launchWithResult(store, onStopped = SsoAction.SignInFailed("Token redemption stopped")) {
+        launchWithResult(store, onStopped = SsoAction.Failed("Token redemption stopped", FailureType.SignIn)) {
             try {
                 val posture = postureProvider.collect(redeeming.callback.postureConfig)
                 val tokens =
@@ -60,16 +60,19 @@ class EnterpriseSsoMiddleware(
                 SsoAction.TokensIssued(redeeming.callback, tokens, posture)
             } catch (e: ConsoleException) {
                 logger.error("Token redemption failed", e)
-                SsoAction.SignInFailed("Token redemption failed: ${e.message}")
+                SsoAction.Failed("Token redemption failed: ${e.message}", FailureType.SignIn)
             } catch (e: IOException) {
                 logger.error("Token redemption failed", e)
-                SsoAction.SignInFailed("Token redemption failed: network error")
+                SsoAction.Failed("Token redemption failed: network error", FailureType.SignIn)
             }
         }
 
     /** Refreshes the tokens of [session], the state before [SsoState.Refreshing]. */
     private fun refresh(store: Store<EnterpriseState, EnterpriseAction>, session: SsoState.SignedIn) =
-        launchWithResult(store, onStopped = SsoAction.RefreshFailed("Token refresh stopped. Sign in again.")) {
+        launchWithResult(
+            store,
+            onStopped = SsoAction.Failed("Token refresh stopped. Sign in again.", FailureType.Refresh),
+        ) {
             try {
                 val posture = postureProvider.collect(session.tokens.postureConfig)
                 val tokens = clientFactory(session.console).refreshTokens(session.tokens.refreshToken, posture)
@@ -78,13 +81,13 @@ class EnterpriseSsoMiddleware(
                 )
             } catch (e: ReauthRequiredException) {
                 logger.error("Refresh token refused", e)
-                SsoAction.RefreshFailed("Refresh token refused (HTTP ${e.status}). Sign in again.")
+                SsoAction.Failed("Refresh token refused (HTTP ${e.status}). Sign in again.", FailureType.Refresh)
             } catch (e: ConsoleException) {
                 logger.error("Token refresh failed", e)
-                SsoAction.RefreshFailed("Token refresh failed (HTTP ${e.status}). Sign in again.")
+                SsoAction.Failed("Token refresh failed (HTTP ${e.status}). Sign in again.", FailureType.Refresh)
             } catch (e: IOException) {
                 logger.error("Token refresh failed", e)
-                SsoAction.RefreshFailed("Token refresh failed: network error. Sign in again.")
+                SsoAction.Failed("Token refresh failed: network error. Sign in again.", FailureType.Refresh)
             }
         }
 

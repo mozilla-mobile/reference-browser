@@ -23,6 +23,7 @@ data class EnterpriseState(val sso: SsoState = SsoState.SignedOut) : State
  * The normal order is [SignedOut] → [AwaitingCallback] → [Redeeming] → [SignedIn]. A token refresh goes [SignedIn] →
  * [Refreshing] → [SignedIn]. [Redeeming] and [Refreshing] also make sure that only one network request runs for the
  * one-time token and for the refresh token: the reducer enters them only from the state before, under the store lock.
+ * Only the result of that network request leaves them. Thus each result arrives in the state that started its request.
  */
 sealed class SsoState {
     /** No session. */
@@ -72,6 +73,10 @@ sealed class SsoState {
      */
     data class Failed(val reason: String, val type: FailureType) : SsoState()
 }
+
+/** True in [SsoState.Redeeming] and [SsoState.Refreshing], while the middleware runs a network request. */
+internal val SsoState.isRequestInProgress: Boolean
+    get() = this is SsoState.Redeeming || this is SsoState.Refreshing
 
 /** The step of the SSO flow that failed. */
 enum class FailureType {

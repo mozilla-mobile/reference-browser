@@ -305,6 +305,36 @@ class EnterpriseSsoUseCasesTest {
     }
 
     @Test
+    fun `sign-out during a redemption signs out the new session`() = runTest {
+        val useCases = useCases()
+        useCases.beginSignIn(console, "nobody@example.com")
+        useCases.onCallbackPage(callbackUrl, tokenData)
+        assertTrue(sso is SsoState.Redeeming)
+
+        useCases.signOut()
+
+        assertEquals("one_time_token", parseJson(fake.requests.first().second).string("grant_type"))
+        assertEquals("Bearer access-1", fake.requests.last().first.headers?.get("Authorization"))
+        assertEquals(SsoState.SignedOut, sso)
+    }
+
+    @Test
+    fun `sign-in cannot start while a request is in progress`() = runTest {
+        val useCases = signedIn()
+        store.dispatch(SsoAction.RefreshRequested("access-1"))
+
+        try {
+            useCases.beginSignIn(console, "nobody@example.com")
+            fail("Expected IllegalStateException")
+        } catch (_: IllegalStateException) {
+            // The refresh continues.
+        }
+        assertEquals(SsoState.Refreshing, sso)
+        advanceUntilIdle()
+        assertEquals("access-2", (sso as SsoState.SignedIn).tokens.accessToken)
+    }
+
+    @Test
     fun `refresh now joins a refresh in progress`() = runTest {
         val useCases = signedIn()
         store.dispatch(SsoAction.RefreshRequested("access-1"))

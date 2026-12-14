@@ -11,6 +11,7 @@ import mozilla.components.feature.enterprise.sso.store.EnterpriseAction
 import mozilla.components.feature.enterprise.sso.store.EnterpriseState
 import mozilla.components.feature.enterprise.sso.store.SsoAction
 import mozilla.components.feature.enterprise.sso.store.SsoState
+import mozilla.components.feature.enterprise.sso.store.isRequestInProgress
 import mozilla.components.lib.state.Store
 import mozilla.components.support.base.log.logger.Logger
 
@@ -50,10 +51,16 @@ class EnterpriseSsoUseCases(
      *
      * @param console the console address.
      * @param email the email address of the user.
+     * @throws IllegalStateException if a token redemption or a token refresh is in progress.
      */
     fun beginSignIn(console: ConsoleConfig, email: String): String {
         val url = clientFactory(console).ssoLoginUrl(email, deviceId())
         store.dispatch(SsoAction.SignInStarted(console, email, url))
+        // The reducer does not start a sign-in while a network request is in progress.
+        val after = store.state.sso
+        check(after is SsoState.AwaitingCallback && after.loginUrl == url) {
+            "Cannot start a sign-in while a token request is in progress"
+        }
         return url
     }
 
@@ -155,11 +162,11 @@ class EnterpriseSsoUseCases(
     }
 
     /**
-     * Ends the session on the console and discards the tokens. If a refresh is in progress, waits for it, so that the
-     * sign-out uses the newest access token.
+     * Ends the session on the console and discards the tokens. If a token redemption or a token refresh is in progress,
+     * waits for it, so that the sign-out uses the newest access token.
      */
     suspend fun signOut() {
-        val session = store.stateFlow.first { it.sso !is SsoState.Refreshing }.sso as? SsoState.SignedIn
+        val session = store.stateFlow.first { !it.sso.isRequestInProgress }.sso as? SsoState.SignedIn
         var status: Int? = null
         if (session != null) {
             try {
