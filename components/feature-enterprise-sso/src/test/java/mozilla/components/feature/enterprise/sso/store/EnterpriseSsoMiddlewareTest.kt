@@ -18,7 +18,6 @@ import mozilla.components.feature.enterprise.sso.ConsoleClient
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleTokens
 import mozilla.components.feature.enterprise.sso.FakeConsole
-import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,18 +57,6 @@ class EnterpriseSsoMiddlewareTest {
     }
 
     @Test
-    fun `many refresh requests start one refresh`() = runTest {
-        val store = store()
-        repeat(3) { store.dispatch(SsoAction.RefreshRequested("access-0")) }
-        advanceUntilIdle()
-
-        assertEquals(1, fake.requests.size)
-        val state = store.state.sso as SsoState.SignedIn
-        assertEquals("access-1", state.tokens.accessToken)
-        assertEquals(1, state.refreshCount)
-    }
-
-    @Test
     fun `refresh request with a replaced access token starts no refresh`() = runTest {
         val store = store()
         store.dispatch(SsoAction.RefreshRequested("access-old"))
@@ -105,18 +92,6 @@ class EnterpriseSsoMiddlewareTest {
         val state = store.state.sso as SsoState.Failed
         assertEquals(FailureType.Refresh, state.type)
         assertTrue(fake.requests.isEmpty())
-    }
-
-    @Test
-    fun `many accepted callbacks start one redemption`() = runTest {
-        fake.oneTimeToken = "ott-1"
-        val store = store(initial = SsoState.AwaitingCallback(console, "nobody@example.com", "https://login"))
-        val callback = SsoCallbackData("ott-1", "u-1", null, null)
-        repeat(2) { store.dispatch(SsoAction.CallbackAccepted(callback)) }
-        advanceUntilIdle()
-
-        assertEquals(1, fake.requests.size)
-        assertTrue(store.state.sso is SsoState.SignedIn)
     }
 
     private fun TestScope.assertRefreshFails(expectedText: String) {

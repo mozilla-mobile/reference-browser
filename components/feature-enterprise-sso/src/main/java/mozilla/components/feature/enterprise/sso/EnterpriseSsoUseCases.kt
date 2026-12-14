@@ -78,7 +78,7 @@ class EnterpriseSsoUseCases(
      *
      * @return true if this data started the token redemption.
      */
-    fun onCallbackPage(senderUrl: String, rawTokenData: String): Boolean {
+    internal fun onCallbackPage(senderUrl: String, rawTokenData: String): Boolean {
         val current = store.state.sso
         val callback = SsoCallbackData.parse(rawTokenData)
         val rejection =

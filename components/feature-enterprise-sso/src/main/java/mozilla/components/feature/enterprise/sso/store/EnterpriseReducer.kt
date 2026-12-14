@@ -17,27 +17,24 @@ internal fun enterpriseReducer(state: EnterpriseState, action: EnterpriseAction)
  */
 internal fun ssoReducer(state: SsoState, action: SsoAction): SsoState =
     when (action) {
-        is SsoAction.SignInStarted ->
-            if (state.isRequestInProgress) {
-                state
-            } else {
-                SsoState.AwaitingCallback(action.console, action.email, action.loginUrl)
+        is SsoAction.SignInStarted -> {
+            when (state) {
+                is SsoState.Redeeming, SsoState.Refreshing -> state
+                else -> SsoState.AwaitingCallback(action.console, action.email, action.loginUrl)
             }
-        SsoAction.SignInCancelled ->
-            if (state is SsoState.AwaitingCallback) {
-                SsoState.SignedOut
-            } else {
-                state
-            }
+        }
+
+        SsoAction.SignInCancelled -> SsoState.SignedOut
         is SsoAction.CallbackRejected,
-        is SsoAction.ConsoleCallCompleted -> state
-        is SsoAction.CallbackAccepted ->
-            if (state is SsoState.AwaitingCallback) {
-                SsoState.Redeeming(state.console, action.callback)
-            } else {
-                state
-            }
-        is SsoAction.TokensIssued ->
+        is SsoAction.ConsoleCallCompleted,
+            -> state
+
+        is SsoAction.CallbackAccepted -> {
+            require(state is SsoState.AwaitingCallback)
+            SsoState.Redeeming(state.console, action.callback)
+        }
+
+        is SsoAction.TokensIssued -> {
             if (state is SsoState.Redeeming && state.callback == action.callback) {
                 SsoState.SignedIn(
                     console = state.console,
@@ -50,24 +47,25 @@ internal fun ssoReducer(state: SsoState, action: SsoAction): SsoState =
             } else {
                 state
             }
-        is SsoAction.Failed ->
+        }
+
+        is SsoAction.Failed -> {
             if (state.isRequestOf(action.type)) {
                 SsoState.Failed(action.reason, action.type)
             } else {
                 state
             }
-        is SsoAction.RefreshRequested ->
+        }
+
+        is SsoAction.RefreshRequested -> {
             if (state is SsoState.SignedIn && state.tokens.accessToken == action.staleAccessToken) {
                 SsoState.Refreshing
             } else {
                 state
             }
-        is SsoAction.TokensRefreshed ->
-            if (state is SsoState.Refreshing) {
-                action.session
-            } else {
-                state
-            }
+        }
+
+        is SsoAction.TokensRefreshed -> action.session
         is SsoAction.SignOutCompleted -> SsoState.SignedOut
     }
 
