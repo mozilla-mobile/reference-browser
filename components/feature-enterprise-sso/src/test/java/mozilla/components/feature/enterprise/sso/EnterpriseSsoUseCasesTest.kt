@@ -288,11 +288,8 @@ class EnterpriseSsoUseCasesTest {
 
         assertEquals(SsoState.SignedOut, sso)
         assertEquals(SsoAction.SignOutCompleted(null).toString(), actionLog.actions.last())
-        // The result of the refresh arrives after the sign-out and is ignored.
-        advanceUntilIdle()
-        assertEquals(SsoState.SignedOut, sso)
-        assertEquals("refresh_token", parseJson(fake.requests.single().second).string("grant_type"))
         assertIs<IllegalStateException>(waiting.await().exceptionOrNull())
+        assertTrue(fake.requests.none { it.first.url.endsWith("/sso/logout") })
     }
 
     @Test

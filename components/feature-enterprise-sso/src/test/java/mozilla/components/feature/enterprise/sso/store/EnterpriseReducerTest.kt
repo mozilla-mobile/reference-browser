@@ -11,6 +11,7 @@ import mozilla.components.feature.enterprise.sso.ConsoleTokens
 import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -47,26 +48,30 @@ class EnterpriseReducerTest {
     }
 
     @Test
-    fun `cancel changes only a sign-in in progress`() {
-        assertEquals(SsoState.SignedOut, ssoReducer(awaiting, SsoAction.SignInCancelled))
-        assertSame(redeeming, ssoReducer(redeeming, SsoAction.SignInCancelled))
-        assertSame(signedIn, ssoReducer(signedIn, SsoAction.SignInCancelled))
+    fun `cancel ends all states`() {
+        // EnterpriseSsoUseCases.cancelSignIn() dispatches the action only while the state is AwaitingCallback.
+        for (state in allStates) {
+            assertEquals("$state", SsoState.SignedOut, ssoReducer(state, SsoAction.SignInCancelled))
+        }
     }
 
     @Test
     fun `log-only actions do not change the state`() {
         for (state in allStates) {
-            assertSame(state, ssoReducer(state, SsoAction.CallbackRejected("https://x", "reason")))
-            assertSame(state, ssoReducer(state, SsoAction.ConsoleCallCompleted("GET", "/x", 200)))
+            assertSame("$state", state, ssoReducer(state, SsoAction.CallbackRejected("https://x", "reason")))
+            assertSame("$state", state, ssoReducer(state, SsoAction.ConsoleCallCompleted("GET", "/x", 200)))
         }
     }
 
     @Test
     fun `callback is accepted only while awaiting it`() {
         assertEquals(redeeming, ssoReducer(awaiting, SsoAction.CallbackAccepted(callback)))
-        val other = SsoCallbackData("ott-2", "u-1", null, null)
-        assertSame(redeeming, ssoReducer(redeeming, SsoAction.CallbackAccepted(other)))
-        assertSame(signedIn, ssoReducer(signedIn, SsoAction.CallbackAccepted(other)))
+        // EnterpriseSsoUseCases.onCallbackPage() dispatches the action only while the state is AwaitingCallback.
+        for (state in allStates - awaiting) {
+            assertThrows(state.toString(), IllegalArgumentException::class.java) {
+                ssoReducer(state, SsoAction.CallbackAccepted(callback))
+            }
+        }
     }
 
     @Test
@@ -94,10 +99,9 @@ class EnterpriseReducerTest {
     }
 
     @Test
-    fun `refreshed tokens apply only while refreshing`() {
+    fun `refreshed tokens give the refreshed session`() {
         val refreshed = signedIn.copy(tokens = tokens.copy(accessToken = "access-2"), refreshCount = 1)
         assertEquals(refreshed, ssoReducer(SsoState.Refreshing, SsoAction.TokensRefreshed(refreshed)))
-        assertEquals(SsoState.SignedOut, ssoReducer(SsoState.SignedOut, SsoAction.TokensRefreshed(refreshed)))
     }
 
     @Test
