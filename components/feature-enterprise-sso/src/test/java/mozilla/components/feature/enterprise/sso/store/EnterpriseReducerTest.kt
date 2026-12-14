@@ -43,7 +43,11 @@ class EnterpriseReducerTest {
     fun `sign-in start replaces all states except a request in progress`() {
         for (state in allStates) {
             val next = ssoReducer(state, SsoAction.SignInStarted(console, awaiting.email, awaiting.loginUrl))
-            if (state.isRequestInProgress) assertSame(state, next) else assertEquals(awaiting, next)
+            if (state is SsoState.Redeeming || state is SsoState.Refreshing) {
+                assertSame(state, next)
+            } else {
+                assertEquals(awaiting, next)
+            }
         }
     }
 
