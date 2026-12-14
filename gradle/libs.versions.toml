@@ -1,6 +1,6 @@
 [versions]
 # Android Components
-android-components = "164.0.20261211214655"
+android-components = "164.0.20261214095740"
 
 # AGP
 android-gradle-plugin = "9.5.3"
@@ -124,6 +124,7 @@ mozilla-concept-awesomebar = { group = "org.mozilla.components", name = "concept
 mozilla-concept-base = { group = "org.mozilla.components", name = "concept-base", version.ref = "android-components" }
 mozilla-concept-engine = { group = "org.mozilla.components", name = "concept-engine", version.ref = "android-components" }
 mozilla-concept-fetch = { group = "org.mozilla.components", name = "concept-fetch", version.ref = "android-components" }
+mozilla-concept-firefox-accounts = { group = "org.mozilla.components", name = "concept-firefox-accounts", version.ref = "android-components" }
 mozilla-concept-menu = { group = "org.mozilla.components", name = "concept-menu", version.ref = "android-components" }
 mozilla-concept-push = { group = "org.mozilla.components", name = "concept-push", version.ref = "android-components" }
 mozilla-concept-storage = { group = "org.mozilla.components", name = "concept-storage", version.ref = "android-components" }
