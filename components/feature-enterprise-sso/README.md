@@ -40,6 +40,10 @@ time, and no `Mutex` is necessary. A caller that asks for tokens during a refres
 (`_feltRefreshPromise` on desktop). `Refreshing` has no session data: code that needs the session waits until the
 refresh is complete.
 
+The sign-out does not wait for a redemption or a refresh. It always ends the local session. If a request is in
+progress, the console logout is not sent, and the result of the request is ignored when it arrives. Later, the sign-out
+will cancel the request.
+
 ## Differences from desktop Felt
 
 | Item | Desktop Felt | This prototype |

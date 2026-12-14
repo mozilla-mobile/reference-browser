@@ -6,6 +6,7 @@ package mozilla.components.feature.enterprise.sso
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.test.assertIs
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -291,21 +292,27 @@ class EnterpriseSsoUseCasesTest {
     }
 
     @Test
-    fun `sign-out during a refresh uses the new access token`() = runTest {
+    fun `sign-out during a refresh ends the session without a logout request`() = runTest {
         val useCases = signedIn()
         // Start a refresh. Its network request runs only when the test suspends.
         store.dispatch(SsoAction.RefreshRequested("access-1"))
         assertEquals(SsoState.Refreshing, sso)
+        // A caller that waits for the refresh.
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { runCatching { useCases.accessToken() } }
 
         useCases.signOut()
 
-        assertEquals("refresh_token", parseJson(fake.requests.first().second).string("grant_type"))
-        assertEquals("Bearer access-2", fake.requests.last().first.headers?.get("Authorization"))
         assertEquals(SsoState.SignedOut, sso)
+        assertEquals(SsoAction.SignOutCompleted(null).toString(), actionLog.actions.last())
+        // The result of the refresh arrives after the sign-out and is ignored.
+        advanceUntilIdle()
+        assertEquals(SsoState.SignedOut, sso)
+        assertEquals("refresh_token", parseJson(fake.requests.single().second).string("grant_type"))
+        assertIs<IllegalStateException>(waiting.await().exceptionOrNull())
     }
 
     @Test
-    fun `sign-out during a redemption signs out the new session`() = runTest {
+    fun `sign-out during a redemption ends the session without a logout request`() = runTest {
         val useCases = useCases()
         useCases.beginSignIn(console, "nobody@example.com")
         useCases.onCallbackPage(callbackUrl, tokenData)
@@ -313,9 +320,12 @@ class EnterpriseSsoUseCasesTest {
 
         useCases.signOut()
 
-        assertEquals("one_time_token", parseJson(fake.requests.first().second).string("grant_type"))
-        assertEquals("Bearer access-1", fake.requests.last().first.headers?.get("Authorization"))
         assertEquals(SsoState.SignedOut, sso)
+        assertEquals(SsoAction.SignOutCompleted(null).toString(), actionLog.actions.last())
+        // The result of the redemption arrives after the sign-out and is ignored.
+        advanceUntilIdle()
+        assertEquals(SsoState.SignedOut, sso)
+        assertEquals("one_time_token", parseJson(fake.requests.single().second).string("grant_type"))
     }
 
     @Test

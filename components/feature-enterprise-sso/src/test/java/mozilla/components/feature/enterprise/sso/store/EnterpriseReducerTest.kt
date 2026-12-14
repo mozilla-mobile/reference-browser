@@ -101,10 +101,26 @@ class EnterpriseReducerTest {
     }
 
     @Test
-    fun `sign-out ends all states except a request in progress`() {
+    fun `sign-out ends all states`() {
         for (state in allStates) {
-            val next = ssoReducer(state, SsoAction.SignOutCompleted(200))
-            if (state.isRequestInProgress) assertSame(state, next) else assertEquals(SsoState.SignedOut, next)
+            assertEquals(SsoState.SignedOut, ssoReducer(state, SsoAction.SignOutCompleted(200)))
+        }
+    }
+
+    @Test
+    fun `failure applies only to the request in progress`() {
+        val requestOf = mapOf(FailureType.SignIn to redeeming, FailureType.Refresh to SsoState.Refreshing)
+        for ((type, request) in requestOf) {
+            val action = SsoAction.Failed("reason", type)
+            for (state in allStates) {
+                val next = ssoReducer(state, action)
+                if (state == request) {
+                    assertEquals(SsoState.Failed("reason", type), next)
+                } else {
+                    // For example, a result that arrives after a sign-out.
+                    assertSame(state, next)
+                }
+            }
         }
     }
 

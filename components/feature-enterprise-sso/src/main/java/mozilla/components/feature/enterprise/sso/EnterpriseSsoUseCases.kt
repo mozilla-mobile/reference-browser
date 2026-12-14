@@ -11,7 +11,6 @@ import mozilla.components.feature.enterprise.sso.store.EnterpriseAction
 import mozilla.components.feature.enterprise.sso.store.EnterpriseState
 import mozilla.components.feature.enterprise.sso.store.SsoAction
 import mozilla.components.feature.enterprise.sso.store.SsoState
-import mozilla.components.feature.enterprise.sso.store.isRequestInProgress
 import mozilla.components.lib.state.Store
 import mozilla.components.support.base.log.logger.Logger
 
@@ -162,11 +161,13 @@ class EnterpriseSsoUseCases(
     }
 
     /**
-     * Ends the session on the console and discards the tokens. If a token redemption or a token refresh is in progress,
-     * waits for it, so that the sign-out uses the newest access token.
+     * Ends the session on the console and discards the tokens. The sign-out does not wait for a token redemption or a
+     * token refresh. If one is in progress, the console logout is not sent, because the state has no session tokens.
+     * The result of that request is then ignored. A later version will cancel that request, so that the sign-out is
+     * clean.
      */
     suspend fun signOut() {
-        val session = store.stateFlow.first { !it.sso.isRequestInProgress }.sso as? SsoState.SignedIn
+        val session = store.state.sso as? SsoState.SignedIn
         var status: Int? = null
         if (session != null) {
             try {
