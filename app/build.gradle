@@ -212,6 +212,7 @@ dependencies {
     implementation libs.mozilla.concept.base
     implementation libs.mozilla.concept.engine
     implementation libs.mozilla.concept.fetch
+    implementation libs.mozilla.concept.firefox.accounts
     implementation libs.mozilla.concept.menu
     implementation libs.mozilla.concept.push
     implementation libs.mozilla.concept.storage
