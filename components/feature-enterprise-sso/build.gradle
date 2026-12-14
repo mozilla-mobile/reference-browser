@@ -75,7 +75,9 @@ dependencies {
     implementation libs.mozilla.support.base
     implementation libs.mozilla.support.webextensions
 
+    testImplementation libs.androidx.test.junit
     testImplementation libs.junit
     testImplementation libs.kotlin.test
     testImplementation libs.kotlinx.coroutines.test
+    testRuntimeOnly libs.robolectric
 }

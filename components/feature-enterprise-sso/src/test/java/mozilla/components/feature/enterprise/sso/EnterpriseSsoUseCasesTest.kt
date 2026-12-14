@@ -4,6 +4,7 @@
 
 package mozilla.components.feature.enterprise.sso
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.test.assertIs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -29,8 +30,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.runner.RunWith
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
 class EnterpriseSsoUseCasesTest {
     private val console = ConsoleConfig("https://console.example.com")
     private val callbackUrl = "https://console.example.com/sso/callback?code=abc"
@@ -115,11 +118,13 @@ class EnterpriseSsoUseCasesTest {
         assertFalse(useCases.onCallbackPage("https://console.example.com:8443/sso/callback?x", tokenData))
         assertFalse(useCases.onCallbackPage("https://console.example.com/other?x", tokenData))
         assertFalse(useCases.onCallbackPage("https://user@console.example.com/sso/callback", tokenData))
+        assertFalse(useCases.onCallbackPage("not a url", tokenData))
+        assertFalse(useCases.onCallbackPage("https://console.example.com/sso/callback|^", tokenData))
         advanceUntilIdle()
 
         assertIs<SsoState.AwaitingCallback>(sso)
         assertTrue(fake.requests.isEmpty())
-        assertEquals(5, actionLog.actions.count { it.startsWith("CallbackRejected(") })
+        assertEquals(7, actionLog.actions.count { it.startsWith("CallbackRejected(") })
     }
 
     @Test

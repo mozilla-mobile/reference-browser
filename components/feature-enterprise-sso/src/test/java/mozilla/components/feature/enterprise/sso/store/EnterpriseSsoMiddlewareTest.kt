@@ -4,6 +4,7 @@
 
 package mozilla.components.feature.enterprise.sso.store
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -21,8 +22,10 @@ import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
 class EnterpriseSsoMiddlewareTest {
     private val console = ConsoleConfig("https://console.example.com")
     private val fake =

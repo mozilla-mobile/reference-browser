@@ -4,6 +4,7 @@
 
 package mozilla.components.feature.enterprise.sso.store
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.serialization.json.JsonObject
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleTokens
@@ -11,7 +12,9 @@ import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
+import org.junit.runner.RunWith
 
+@RunWith(AndroidJUnit4::class)
 class EnterpriseReducerTest {
     private val console = ConsoleConfig("https://console.example.com")
     private val callback = SsoCallbackData("ott-1", "u-1", "nobody@example.com", null)

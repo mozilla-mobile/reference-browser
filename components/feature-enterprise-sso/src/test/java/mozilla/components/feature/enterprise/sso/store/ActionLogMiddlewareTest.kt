@@ -4,6 +4,7 @@
 
 package mozilla.components.feature.enterprise.sso.store
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.serialization.json.JsonObject
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleTokens
@@ -14,7 +15,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
 
+@RunWith(AndroidJUnit4::class)
 class ActionLogMiddlewareTest {
     private val sink = RecordingLogSink().also { Log.addSink(it) }
     private val store = EnterpriseStore(middleware = listOf(ActionLogMiddleware()))
