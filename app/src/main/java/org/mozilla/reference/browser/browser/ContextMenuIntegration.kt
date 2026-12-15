@@ -18,9 +18,11 @@ import mozilla.components.feature.contextmenu.ContextMenuCandidate.Companion.cre
 import mozilla.components.feature.contextmenu.ContextMenuCandidate.Companion.createShareLinkCandidate
 import mozilla.components.feature.contextmenu.ContextMenuFeature
 import mozilla.components.feature.contextmenu.ContextMenuUseCases
+import mozilla.components.feature.enterprise.sso.PrivateBrowsingModeAvailability
 import mozilla.components.feature.tabs.TabsUseCases
 import mozilla.components.support.base.feature.LifecycleAwareFeature
 import mozilla.components.ui.widgets.DefaultSnackbarDelegate
+import org.mozilla.reference.browser.ext.components
 
 /**
  * Long-press context menu for page content. Custom tabs and PWAs (a non-null [sessionId]) get a shorter menu: copy and
@@ -55,14 +57,18 @@ class ContextMenuIntegration(
             )
         } else {
             ContextMenuCandidate.defaultCandidates(
-                context,
-                tabsUseCases,
-                contextMenuUseCases,
-                parentView,
-                downloadsLocation = {
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
-                },
-            )
+                    context,
+                    tabsUseCases,
+                    contextMenuUseCases,
+                    parentView,
+                    downloadsLocation = {
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
+                    },
+                )
+                .map { candidate ->
+                    if (candidate.id == OPEN_IN_PRIVATE_TAB_ID) candidate.hiddenWhenPrivateBrowsingIsDisabled(context)
+                    else candidate
+                }
         }
     }
 
@@ -83,3 +89,18 @@ class ContextMenuIntegration(
         feature.stop()
     }
 }
+
+/** The id of the "Open link in private tab" candidate of android-components. */
+private const val OPEN_IN_PRIVATE_TAB_ID = "mozac.feature.contextmenu.open_in_private_tab"
+
+/**
+ * Hides this candidate when the enterprise `PrivateBrowsingModeAvailability` policy disables private browsing. The
+ * store does not add the private tab in that case, thus the menu must not show a "tab opened" message.
+ */
+private fun ContextMenuCandidate.hiddenWhenPrivateBrowsingIsDisabled(context: Context) =
+    copy(
+        showFor = { tab, hitResult ->
+            context.components.enterpriseSso.privateBrowsingModeAvailability !=
+                PrivateBrowsingModeAvailability.Disabled && showFor(tab, hitResult)
+        },
+    )

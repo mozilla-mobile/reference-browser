@@ -13,6 +13,7 @@ import mozilla.components.browser.errorpages.ErrorPages
 import mozilla.components.concept.engine.EngineSession
 import mozilla.components.concept.engine.request.ErrorType
 import mozilla.components.concept.engine.request.RequestInterceptor
+import mozilla.components.feature.enterprise.sso.PrivateBrowsingModeAvailability.Disabled
 import org.mozilla.reference.browser.ext.components
 import org.mozilla.reference.browser.tabs.PrivatePage
 
@@ -34,8 +35,13 @@ class AppRequestInterceptor(private val context: Context) : RequestInterceptor {
     ): RequestInterceptor.InterceptionResponse? =
         when (uri) {
             "about:privatebrowsing" -> {
-                val page = PrivatePage.createPrivateBrowsingPage(context, uri)
-                RequestInterceptor.InterceptionResponse.Content(page, encoding = "base64")
+                // Desktop also blocks this page when the enterprise policy disables private browsing.
+                if (context.components.enterpriseSso.privateBrowsingModeAvailability == Disabled) {
+                    RequestInterceptor.InterceptionResponse.Url("about:blank")
+                } else {
+                    val page = PrivatePage.createPrivateBrowsingPage(context, uri)
+                    RequestInterceptor.InterceptionResponse.Content(page, encoding = "base64")
+                }
             }
 
             "about:crashes" -> {

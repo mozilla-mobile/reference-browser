@@ -29,6 +29,7 @@ import mozilla.components.feature.addons.amo.AMOAddonsProvider
 import mozilla.components.feature.addons.update.DefaultAddonUpdater
 import mozilla.components.feature.customtabs.store.CustomTabsServiceStore
 import mozilla.components.feature.downloads.DownloadMiddleware
+import mozilla.components.feature.enterprise.sso.policy.PrivateBrowsingPolicyMiddleware
 import mozilla.components.feature.media.MediaSessionFeature
 import mozilla.components.feature.media.middleware.RecordingDevicesMiddleware
 import mozilla.components.feature.pictureinpicture.PictureInPictureMiddleware
@@ -101,6 +102,10 @@ class Core(
         BrowserStore(
                 middleware =
                     listOf(
+                        // First, so that the other middleware and the engine get the changed tab.
+                        PrivateBrowsingPolicyMiddleware {
+                            context.components.enterpriseSso.privateBrowsingModeAvailability
+                        },
                         DownloadMiddleware(
                             applicationContext = context,
                             downloadServiceClass = DownloadService::class.java,

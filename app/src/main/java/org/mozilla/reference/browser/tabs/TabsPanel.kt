@@ -15,6 +15,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.BlendModeColorFilterCompat.createBlendModeColorFilterCompat
 import androidx.core.graphics.BlendModeCompat.SRC_IN
 import com.google.android.material.tabs.TabLayout
+import mozilla.components.feature.enterprise.sso.PrivateBrowsingModeAvailability
 import mozilla.components.feature.tabs.tabstray.TabsFeature
 import mozilla.components.ui.colors.R as colorsR
 import mozilla.components.ui.icons.R as iconsR
@@ -26,24 +27,13 @@ constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : TabLayout(context, attrs), TabLayout.OnTabSelectedListener {
-    private var normalTab: Tab
-    private var privateTab: Tab
+    private var normalTab: Tab = newNormalTab()
+    private var privateTab: Tab = newPrivateTab()
+    private var availability = PrivateBrowsingModeAvailability.Available
     private var tabsFeature: TabsFeature? = null
     private var updateTabsToolbar: ((isPrivate: Boolean) -> Unit)? = null
 
     init {
-        normalTab =
-            newTab().apply {
-                contentDescription = "Tabs"
-                icon = resources.getThemedDrawable(iconsR.drawable.mozac_ic_tab_24)
-            }
-
-        privateTab =
-            newTab().apply {
-                contentDescription = "Private tabs"
-                icon = resources.getThemedDrawable(iconsR.drawable.mozac_ic_private_mode_24)
-            }
-
         addOnTabSelectedListener(this)
 
         addTab(normalTab)
@@ -61,6 +51,41 @@ constructor(
         this.tabsFeature = tabsFeature
         this.updateTabsToolbar = updateTabsToolbar
     }
+
+    /**
+     * Shows only the pages that the `PrivateBrowsingModeAvailability` policy permits, and selects a permitted page.
+     * When both pages are permitted again, the selected page stays selected.
+     */
+    fun setPrivateBrowsingModeAvailability(availability: PrivateBrowsingModeAvailability) {
+        if (availability == this.availability) return
+        this.availability = availability
+        val privateSelected = privateTab.isSelected
+
+        // TabLayout resets a removed tab (also its icon), thus make new tabs.
+        removeAllTabs()
+        normalTab = newNormalTab()
+        privateTab = newPrivateTab()
+        if (availability != PrivateBrowsingModeAvailability.Forced) addTab(normalTab, false)
+        if (availability != PrivateBrowsingModeAvailability.Disabled) addTab(privateTab, false)
+
+        when (availability) {
+            PrivateBrowsingModeAvailability.Available -> if (privateSelected) privateTab else normalTab
+            PrivateBrowsingModeAvailability.Disabled -> normalTab
+            PrivateBrowsingModeAvailability.Forced -> privateTab
+        }.select()
+    }
+
+    private fun newNormalTab(): Tab =
+        newTab().apply {
+            contentDescription = "Tabs"
+            icon = resources.getThemedDrawable(iconsR.drawable.mozac_ic_tab_24)
+        }
+
+    private fun newPrivateTab(): Tab =
+        newTab().apply {
+            contentDescription = "Private tabs"
+            icon = resources.getThemedDrawable(iconsR.drawable.mozac_ic_private_mode_24)
+        }
 
     override fun onTabSelected(tab: Tab?) {
         // Tint the selected tab's icon.

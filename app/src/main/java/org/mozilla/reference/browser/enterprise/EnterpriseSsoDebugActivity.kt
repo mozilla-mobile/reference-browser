@@ -30,10 +30,14 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import mozilla.components.browser.state.selector.normalTabs
+import mozilla.components.browser.state.selector.privateTabs
+import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleException
 import mozilla.components.feature.enterprise.sso.ConsolePaths
 import mozilla.components.feature.enterprise.sso.mask
+import mozilla.components.feature.enterprise.sso.store.EnterpriseState
 import mozilla.components.feature.enterprise.sso.store.SsoState
 import org.mozilla.reference.browser.ext.components
 
@@ -46,6 +50,7 @@ import org.mozilla.reference.browser.ext.components
  * - `console_url` and `email` fill in the fields.
  * - `auto_sign_in=true` starts the sign-in.
  * - `auto_verify=true` calls whoami, refreshes the tokens and calls whoami again after sign-in.
+ * - `fetch_policies=true` gets the policies from the console now, and applies them.
  * - `auto_sign_out=true` signs out.
  */
 @SuppressLint("SetTextI18n")
@@ -74,8 +79,9 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         // Add the sink before handleIntent(), so that it also gets the actions of an automatic sign-in.
         val actionLog = sso.actionLogSink.lines
         scope.launch {
-            sso.store.stateFlow.combine(actionLog, ::Pair).collect { (state, log) ->
-                render(state.sso, log)
+            combine(sso.store.stateFlow, actionLog, components.core.store.stateFlow, ::Triple).collect {
+                (state, log, browserState) ->
+                render(state, log, browserState)
             }
         }
         handleIntent(intent)
@@ -97,7 +103,13 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         val autoVerify = intent.getBooleanExtra(EXTRA_AUTO_VERIFY, false)
         if (intent.getBooleanExtra(EXTRA_AUTO_SIGN_IN, false)) signIn()
         if (autoVerify) scope.launch { verify() }
+        if (intent.getBooleanExtra(EXTRA_FETCH_POLICIES, false)) scope.launch { fetchPolicies() }
         if (intent.getBooleanExtra(EXTRA_AUTO_SIGN_OUT, false)) scope.launch { useCases.signOut() }
+    }
+
+    private suspend fun fetchPolicies() {
+        val applied = sso.policyPoller.fetchNow()
+        responseView.text = "Fetch policies\n" + if (applied) "applied" else "failed (see the dispatched actions)"
     }
 
     private fun signIn() {
@@ -151,7 +163,8 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         responseView.text = "$label\n${prettyJson(result)}"
     }
 
-    private fun render(state: SsoState, log: List<ActionLogLine>) {
+    private fun render(enterpriseState: EnterpriseState, log: List<ActionLogLine>, browserState: BrowserState) {
+        val state = enterpriseState.sso
         val lines = mutableListOf("device id: ${useCases.deviceIdentifier}")
         when (state) {
             SsoState.SignedOut -> lines.add(0, "state: SIGNED_OUT")
@@ -185,6 +198,9 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
                 lines += "reason: ${state.reason}"
             }
         }
+        lines += "policies: ${enterpriseState.policies?.raw?.keys?.sorted() ?: "none"}"
+        lines += "private browsing: ${enterpriseState.privateBrowsingModeAvailability.name.uppercase()}"
+        lines += "tabs: normal=${browserState.normalTabs.size} private=${browserState.privateTabs.size}"
         stateView.text = lines.joinToString("\n")
         postureView.text =
             (state as? SsoState.SignedIn)?.lastPosture?.let {
@@ -224,7 +240,7 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
                 "Refresh tokens" to { scope.launch { call("Refresh") { useCases.refreshNow().toString() } } },
                 "GET whoami" to { consoleCall(ConsolePaths.WHOAMI) },
                 "GET config" to { consoleCall(ConsolePaths.CONFIG) },
-                "GET policies" to { consoleCall(ConsolePaths.POLICIES) },
+                "Fetch policies" to { scope.launch { fetchPolicies() } },
                 "Sign out" to { scope.launch { useCases.signOut() } },
             )
         actions.chunked(BUTTONS_PER_ROW).forEach { row ->
@@ -288,6 +304,7 @@ class EnterpriseSsoDebugActivity : AppCompatActivity() {
         private const val EXTRA_AUTO_SIGN_IN = "auto_sign_in"
         private const val EXTRA_AUTO_VERIFY = "auto_verify"
         private const val EXTRA_AUTO_SIGN_OUT = "auto_sign_out"
+        private const val EXTRA_FETCH_POLICIES = "fetch_policies"
         private const val DEFAULT_CONSOLE_URL = "http://localhost:8765"
         private const val DEFAULT_EMAIL = "nobody@example.com"
         private const val PADDING_DP = 16

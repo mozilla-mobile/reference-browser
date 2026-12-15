@@ -44,6 +44,28 @@ The sign-out does not wait for a redemption or a refresh. It always ends the loc
 progress, the console logout is not sent. When the result of the request arrives, a redemption result is ignored, but a
 refresh result signs the user in again. Later, the sign-out will cancel the request.
 
+## Policies
+
+`EnterprisePolicyPoller` gets the policies from `GET /api/browser/policies` (`{"policies": {...}}`).
+It sends one request when a session starts, and then one request each 60 s. Desktop Felt does the same
+(`RemotePoliciesProvider`). `EnterpriseState.policies` keeps the last valid policies. A failed request keeps them.
+The end of the session (sign-out, cancel or refresh failure) clears them.
+
+The client uses one policy: `PrivateBrowsingModeAvailability`
+(https://firefox-admin-docs.mozilla.org/reference/policies/privatebrowsingmodeavailability/).
+A missing or incorrect value gives `Available`.
+
+| Value | Name | Result |
+|-------|------|--------|
+| 0 | `Available` | No change. |
+| 1 | `Disabled` | The app does not add private tabs. It closes the private tabs and blocks `about:privatebrowsing`. |
+| 2 | `Forced` | The app adds all new tabs as private tabs. It closes the normal tabs. |
+
+- `PrivateBrowsingPolicyMiddleware` is a `BrowserStore` middleware. It applies the policy to each new tab.
+  Put it before the engine middleware.
+- `PrivateBrowsingPolicyFeature` closes the tabs that the policy does not permit when the policy changes. If no tab
+  remains, it adds one tab that the policy permits. It also gives the policy value to the UI.
+
 ## Differences from desktop Felt
 
 | Item | Desktop Felt | This prototype |
@@ -53,6 +75,8 @@ refresh result signs the user in again. Later, the sign-out will cancel the requ
 | Refresh error that is not 401/403 | Ends the session (the code has a TODO) | The same: ends the session (`Failed`, type `Refresh`) |
 | Device posture | Desktop data (Telemetry environment, EDR, disk encryption) | The same top-level keys with Android values, and an `android` key |
 | Session lock (OSKeyStore) | Supported | Not in the prototype |
+| Policies after sign-out | Kept | Cleared. The policies are in memory only, as the tokens. |
+| `PrivateBrowsingModeAvailability` = 2 | Locks `browser.privatebrowsing.autostart` | Closes the normal tabs. All new tabs are private. |
 
 ## Debug UI
 
@@ -61,7 +85,8 @@ In reference-browser, open **Settings > Developer tools > Enterprise SSO (protot
 ## Tests
 
 - Unit tests: `./gradlew :feature-enterprise-sso:testDebugUnitTest`
-- Mock console and IdP: `python3 tools/mock_console.py [--auto-approve]`.
+- Mock console and IdP: `python3 tools/mock_console.py [--auto-approve] [--policies '{"PrivateBrowsingModeAvailability": 1}']`.
+  `POST /test/policies` changes the policies while the console runs.
   It has the same rules as the desktop mock in `testing/enterprise/felt_tests.py`.
 - End-to-end test on a device or an emulator (run it from the repository root):
 
@@ -69,3 +94,6 @@ In reference-browser, open **Settings > Developer tools > Enterprise SSO (protot
   ./gradlew :app:assembleDebug
   python3 -I components/feature-enterprise-sso/tools/e2e_test.py --serial emulator-5554
   ```
+
+  The test also checks `PrivateBrowsingModeAvailability`. **Caution:** it closes all the normal tabs of the debug app
+  on the device. The screen of the device must be on and unlocked.

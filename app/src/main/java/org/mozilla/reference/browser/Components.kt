@@ -69,7 +69,9 @@ class Components(
         Services(context, backgroundServices.accountManager, useCases.tabsUseCases, applicationScope)
     }
     val push by lazy { Push(context, analytics.crashReporter) }
-    val enterpriseSso by lazy { EnterpriseSso(context, core.engine, core.client, applicationScope) }
+    val enterpriseSso: EnterpriseSso by lazy {
+        EnterpriseSso(context, core.engine, core.client, applicationScope) { core.store }
+    }
 
     @delegate:SuppressLint("NewApi")
     val autofillConfiguration by lazy {

@@ -68,6 +68,8 @@ open class BrowserApplication : Application() {
 
         restoreBrowserState()
 
+        components.enterpriseSso.startPolicies()
+
         GlobalAddonDependencyProvider.initialize(
             components.core.addonManager,
             components.core.addonUpdater,

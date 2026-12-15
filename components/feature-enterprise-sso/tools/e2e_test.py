@@ -13,7 +13,13 @@ Steps:
      one-time-token redemption with an Android posture, an authorized whoami,
      a refresh, and an authorized whoami with the rotated token.
   5. Read the debug UI with "uiautomator dump" and check that it shows SIGNED_IN.
-  6. Start the activity with auto_sign_out and check that the console session ended.
+  6. PrivateBrowsingModeAvailability: the console starts with the value 1 (Disabled).
+     Check that the app got the policies, and that a link from another app opens a normal tab.
+     Change the value to 2 (Forced) and fetch the policies again. Check that the normal tabs
+     were closed, and that a link from another app opens a private tab.
+     CAUTION: this closes all the normal tabs of the debug app on the device.
+  7. Start the activity with auto_sign_out and check that the console session ended, and that
+     private browsing is available again.
 
 Usage: e2e_test.py [--serial emulator-5554] [--port 8765] [--no-install]
 Run it from the root of the reference-browser repository.
@@ -71,6 +77,20 @@ def ui_text(serial):
             return f.read()
 
 
+def tab_counts(text):
+    """Returns (normal, private) from the "tabs:" line of the debug UI, or None."""
+    match = re.search(r"tabs: normal=(\d+) private=(\d+)", text)
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def set_policies(port, policies):
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/test/policies", data=json.dumps(policies).encode("utf-8"), method="POST"
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        return json.load(response)
+
+
 def apk_for(serial):
     abi = adb(serial, "shell", "getprop", "ro.product.cpu.abi").strip()
     path = f"app/build/outputs/apk/debug/app-{abi}-debug.apk"
@@ -89,7 +109,16 @@ def main():
     serial, port = args.serial, args.port
 
     console = subprocess.Popen(
-        [sys.executable, "-I", os.path.join(HERE, "mock_console.py"), "--port", str(port), "--auto-approve"],
+        [
+            sys.executable,
+            "-I",
+            os.path.join(HERE, "mock_console.py"),
+            "--port",
+            str(port),
+            "--auto-approve",
+            "--policies",
+            json.dumps({"PrivateBrowsingModeAvailability": 1}),
+        ],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -102,7 +131,9 @@ def main():
             adb(serial, "install", "-r", "-t", apk_for(serial))
         adb(serial, "shell", "am", "force-stop", PACKAGE)
 
-        start = ["shell", "am", "start", "-W", "-n", f"{PACKAGE}/{ACTIVITY}"]
+        # The browser can be above the debug UI in the same task. Without --activity-clear-top, Android only brings
+        # the task to the front and does not deliver the intent.
+        start = ["shell", "am", "start", "-W", "--activity-clear-top", "-n", f"{PACKAGE}/{ACTIVITY}"]
         adb(
             serial,
             *start,
@@ -147,13 +178,48 @@ def main():
         assert "user id: 8f14e45f-ceea-467d-9a3e-000000000042" in ui
         print("PASS: debug UI shows the user id and refresh count 1")
 
+        # PrivateBrowsingModeAvailability = 1 (Disabled).
+        wait_for(
+            "app got the policies at sign-in",
+            lambda: (s := console_state(port))["policies_fetches"] >= 1
+            and "/api/browser/policies" in s["authorized_calls"],
+            30,
+        )
+        ui = wait_for("debug UI shows private browsing DISABLED", lambda: (
+            (t := ui_text(serial)) and "private browsing: DISABLED" in t and t), 30)
+        normal_before, private_before = tab_counts(ui)
+        assert private_before == 0, f"private tabs exist while private browsing is disabled: {private_before}"
+
+        def view(name):
+            # A unique URL, because the app selects an open tab that has the same URL instead of adding a tab.
+            url = f"http://localhost:{port}/?e2e={name}-{int(time.time())}"
+            adb(serial, "shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, "-p", PACKAGE)
+        def debug_ui():
+            # The link opens the browser after a delay. Bring the debug UI to the front again before each read.
+            adb(serial, *start)
+            return ui_text(serial)
+
+        view("disabled")
+        wait_for("a link from another app opens a normal tab", lambda: (
+            tab_counts(debug_ui()) == (normal_before + 1, 0)), 30)
+
+        # PrivateBrowsingModeAvailability = 2 (Forced).
+        set_policies(port, {"PrivateBrowsingModeAvailability": 2})
+        adb(serial, *start, "--ez", "fetch_policies", "true")
+        wait_for("Forced closes the normal tabs and opens one private tab", lambda: (
+            (t := ui_text(serial)) and "private browsing: FORCED" in t and tab_counts(t) == (0, 1)), 30)
+
+        view("forced")
+        wait_for("a link from another app opens a private tab", lambda: tab_counts(debug_ui()) == (0, 2), 30)
+
         adb(serial, *start, "--ez", "auto_sign_out", "true")
         wait_for(
             "sign-out ended the console session",
             lambda: (s := console_state(port))["logout_count"] == 1 and not s["has_session"],
             30,
         )
-        wait_for("debug UI shows SIGNED_OUT", lambda: "state: SIGNED_OUT" in ui_text(serial), 30)
+        wait_for("debug UI shows SIGNED_OUT and private browsing AVAILABLE", lambda: (
+            (t := ui_text(serial)) and "state: SIGNED_OUT" in t and "private browsing: AVAILABLE" in t), 30)
         print("\nE2E RESULT: PASS")
         return 0
     except AssertionError as e:
