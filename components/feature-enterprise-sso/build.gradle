@@ -65,6 +65,7 @@ dependencies {
     // These types are part of the public API of this module.
     api libs.kotlinx.coroutines.core
     api libs.kotlinx.serialization.json
+    api libs.mozilla.browser.state
     api libs.mozilla.concept.engine
     api libs.mozilla.concept.fetch
     api libs.mozilla.lib.state
