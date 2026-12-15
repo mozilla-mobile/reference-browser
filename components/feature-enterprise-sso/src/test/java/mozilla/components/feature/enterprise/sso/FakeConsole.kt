@@ -29,6 +29,8 @@ class FakeConsole : Client() {
     var expiresIn = 3600L
     var tokenStatusOverride: Int? = null
     var tokenBodyOverride: String? = null
+    var policiesStatus = 200
+    var policiesBody = """{"policies":{}}"""
     private var counter = 0
 
     override fun fetch(request: Request): Response {
@@ -39,6 +41,7 @@ class FakeConsole : Client() {
             ConsolePaths.TOKEN -> token(parseJson(body))
             ConsolePaths.WHOAMI ->
                 authenticated(request) { buildJsonObject { put("email", "nobody@example.com") }.toString() }
+            ConsolePaths.POLICIES -> authenticated(request, policiesStatus) { policiesBody }
             ConsolePaths.SSO_LOGOUT ->
                 authenticated(request) {
                     accessToken = ""
@@ -78,10 +81,10 @@ class FakeConsole : Client() {
         return response(request, 200, reply.toString())
     }
 
-    private fun authenticated(request: Request, body: () -> String): Response {
+    private fun authenticated(request: Request, status: Int = 200, body: () -> String): Response {
         val auth = request.headers?.get("Authorization")
         return if (accessToken.isNotEmpty() && auth == "Bearer $accessToken") {
-            response(request, 200, body())
+            response(request, status, body())
         } else {
             response(request, 401, "")
         }

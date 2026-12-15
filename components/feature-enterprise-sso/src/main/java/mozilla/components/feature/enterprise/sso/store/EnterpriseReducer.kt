@@ -4,10 +4,22 @@
 
 package mozilla.components.feature.enterprise.sso.store
 
-/** The reducer of the [EnterpriseStore]. */
+/**
+ * The reducer of the [EnterpriseStore].
+ * - The policies apply only while a session exists. When the session ends (sign-out, cancel or failure), the policies
+ *   are cleared.
+ * - [PolicyAction.PoliciesFetched] that arrives when no session exists does not change the state.
+ * - [PolicyAction.PolicyFetchFailed] keeps the last policies.
+ */
 internal fun enterpriseReducer(state: EnterpriseState, action: EnterpriseAction): EnterpriseState =
     when (action) {
-        is SsoAction -> state.copy(sso = ssoReducer(state.sso, action))
+        is SsoAction -> {
+            val sso = ssoReducer(state.sso, action)
+            state.copy(sso = sso, policies = state.policies.takeIf { sso.hasSession })
+        }
+
+        is PolicyAction.PoliciesFetched -> if (state.sso.hasSession) state.copy(policies = action.policies) else state
+        is PolicyAction.PolicyFetchFailed -> state
     }
 
 /**

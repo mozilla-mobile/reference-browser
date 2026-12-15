@@ -6,10 +6,14 @@ package mozilla.components.feature.enterprise.sso.store
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleTokens
+import mozilla.components.feature.enterprise.sso.EnterprisePolicies
+import mozilla.components.feature.enterprise.sso.PrivateBrowsingModeAvailability
 import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -132,7 +136,50 @@ class EnterpriseReducerTest {
         }
     }
 
+    @Test
+    fun `policies apply only while a session exists`() {
+        val action = PolicyAction.PoliciesFetched(forced)
+        for (state in allStates) {
+            val next = enterpriseReducer(EnterpriseState(state), action)
+            if (state.hasSession) {
+                assertEquals("$state", EnterpriseState(state, forced), next)
+            } else {
+                // For example, a result that arrives after a sign-out.
+                assertEquals("$state", EnterpriseState(state), next)
+            }
+        }
+    }
+
+    @Test
+    fun `policies are cleared when the session ends`() {
+        val withPolicies = EnterpriseState(signedIn, forced)
+        val endActions =
+            listOf(
+                SsoAction.SignOutCompleted(200),
+                SsoAction.SignInCancelled,
+                SsoAction.SignInStarted(console, "e", "u"),
+            )
+        for (action in endActions) {
+            assertNull("$action", enterpriseReducer(withPolicies, action).policies)
+        }
+        val refreshing = enterpriseReducer(withPolicies, SsoAction.RefreshRequested("access-1"))
+        assertEquals(EnterpriseState(SsoState.Refreshing, forced), refreshing)
+        val failed = enterpriseReducer(refreshing, SsoAction.Failed("reason", FailureType.Refresh))
+        assertEquals(EnterpriseState(SsoState.Failed("reason", FailureType.Refresh)), failed)
+        assertEquals(PrivateBrowsingModeAvailability.Available, failed.privateBrowsingModeAvailability)
+    }
+
+    @Test
+    fun `policies stay after a refresh and after a failed policies request`() {
+        val withPolicies = EnterpriseState(SsoState.Refreshing, forced)
+        val refreshed = enterpriseReducer(withPolicies, SsoAction.TokensRefreshed(signedIn))
+        assertEquals(EnterpriseState(signedIn, forced), refreshed)
+        assertEquals(PrivateBrowsingModeAvailability.Forced, refreshed.privateBrowsingModeAvailability)
+        assertSame(refreshed, enterpriseReducer(refreshed, PolicyAction.PolicyFetchFailed("reason")))
+    }
+
     private companion object {
+        val forced = EnterprisePolicies(JsonObject(mapOf("PrivateBrowsingModeAvailability" to JsonPrimitive(2))))
         val emptyPosture = JsonObject(emptyMap())
     }
 }

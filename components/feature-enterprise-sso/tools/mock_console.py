@@ -20,8 +20,9 @@ Flow:
 
 Test endpoint (not part of the console API):
   GET  /test/state                                   -> JSON summary of what the client did
+  POST /test/policies                                -> replaces the policies with the JSON object in the body
 
-Usage: mock_console.py [--port 8765] [--auto-approve] [--expires-in 3600]
+Usage: mock_console.py [--port 8765] [--auto-approve] [--expires-in 3600] [--policies '{"DisableTelemetry": true}']
 """
 
 import argparse
@@ -36,9 +37,10 @@ USER_ID = "8f14e45f-ceea-467d-9a3e-000000000042"
 
 
 class State:
-    def __init__(self, expires_in):
+    def __init__(self, expires_in, policies):
         self.lock = threading.Lock()
         self.expires_in = expires_in
+        self.policies = policies
         self.one_time_token = None
         self.access_token = ""
         self.refresh_token = ""
@@ -50,6 +52,7 @@ class State:
         self.authorized_calls = []
         self.unauthorized_calls = []
         self.logout_count = 0
+        self.policies_fetches = 0
 
     def summary(self):
         return {
@@ -62,6 +65,8 @@ class State:
             "unauthorized_calls": self.unauthorized_calls,
             "logout_count": self.logout_count,
             "has_session": self.access_token != "",
+            "policies": self.policies,
+            "policies_fetches": self.policies_fetches,
         }
 
 
@@ -160,7 +165,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(json.dumps({"learn_more_url": "https://example.com/learn-more"}))
             elif path == "/api/browser/policies":
                 if self.check_auth(path):
-                    self.reply(json.dumps({"policies": {"DisableTelemetry": True}}))
+                    self.state.policies_fetches += 1
+                    self.reply(json.dumps({"policies": self.state.policies}))
             elif path == "/test/state":
                 self.reply(json.dumps(self.state.summary()))
             elif path == "/":
@@ -216,6 +222,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.state.access_token = ""
                     self.state.refresh_token = ""
                     self.reply("null")
+            elif path == "/test/policies":
+                policies = json.loads(raw)
+                if not isinstance(policies, dict):
+                    self.reply("", 400)
+                    return
+                self.state.policies = policies
+                self.reply(json.dumps(self.state.summary()))
             else:
                 self.reply("", 404)
 
@@ -225,10 +238,11 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--auto-approve", action="store_true", help="skip the IdP sign-in form")
     parser.add_argument("--expires-in", type=int, default=3600, help="access token lifetime in seconds")
+    parser.add_argument("--policies", type=json.loads, default={"DisableTelemetry": True}, help="policies JSON object")
     args = parser.parse_args()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    server.state = State(args.expires_in)
+    server.state = State(args.expires_in, args.policies)
     server.auto_approve = args.auto_approve
     print(f"Mock console on http://127.0.0.1:{args.port} (auto-approve={args.auto_approve})", flush=True)
     server.serve_forever()

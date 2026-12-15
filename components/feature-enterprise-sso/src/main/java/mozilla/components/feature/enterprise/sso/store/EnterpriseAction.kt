@@ -7,6 +7,7 @@ package mozilla.components.feature.enterprise.sso.store
 import kotlinx.serialization.json.JsonObject
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleTokens
+import mozilla.components.feature.enterprise.sso.EnterprisePolicies
 import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import mozilla.components.feature.enterprise.sso.mask
 import mozilla.components.lib.state.Action
@@ -78,4 +79,13 @@ sealed class SsoAction : EnterpriseAction() {
 
     /** The session ended. [logoutStatus] is the HTTP status of the console sign-out, or null if it was not sent. */
     data class SignOutCompleted(val logoutStatus: Int?) : SsoAction()
+}
+
+/** The actions of the enterprise policies. Each action is also an entry in the debug log. */
+sealed class PolicyAction : EnterpriseAction() {
+    /** The console sent [policies]. The reducer applies them only while a session exists. */
+    data class PoliciesFetched(val policies: EnterprisePolicies) : PolicyAction()
+
+    /** The policies request failed. The last policies stay in effect. */
+    data class PolicyFetchFailed(val reason: String) : PolicyAction()
 }

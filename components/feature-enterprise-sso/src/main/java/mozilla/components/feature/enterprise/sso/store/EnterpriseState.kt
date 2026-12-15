@@ -7,6 +7,8 @@ package mozilla.components.feature.enterprise.sso.store
 import kotlinx.serialization.json.JsonObject
 import mozilla.components.feature.enterprise.sso.ConsoleConfig
 import mozilla.components.feature.enterprise.sso.ConsoleTokens
+import mozilla.components.feature.enterprise.sso.EnterprisePolicies
+import mozilla.components.feature.enterprise.sso.PrivateBrowsingModeAvailability
 import mozilla.components.feature.enterprise.sso.SsoCallbackData
 import mozilla.components.lib.state.State
 
@@ -14,8 +16,17 @@ import mozilla.components.lib.state.State
  * The state of the enterprise features.
  *
  * @property sso the state of the enterprise SSO session.
+ * @property policies the last policies from the console, or null if there are none. The policies are kept only while a
+ *   session exists, as the tokens: they are kept in memory only, and the end of the session clears them.
  */
-data class EnterpriseState(val sso: SsoState = SsoState.SignedOut) : State
+data class EnterpriseState(
+    val sso: SsoState = SsoState.SignedOut,
+    val policies: EnterprisePolicies? = null,
+) : State {
+    /** The availability of private browsing mode that the policies set. */
+    val privateBrowsingModeAvailability: PrivateBrowsingModeAvailability
+        get() = policies?.privateBrowsingModeAvailability ?: PrivateBrowsingModeAvailability.Available
+}
 
 /**
  * The state of the enterprise SSO session.
@@ -27,6 +38,10 @@ data class EnterpriseState(val sso: SsoState = SsoState.SignedOut) : State
  * is ignored, but the result of a refresh changes the state to [SignedIn] again.
  */
 sealed class SsoState {
+    /** True if the state is [SignedIn] or [Refreshing]. The session continues during a refresh, until it fails. */
+    val hasSession: Boolean
+        get() = this is SignedIn || this is Refreshing
+
     /** No session. */
     data object SignedOut : SsoState()
 
