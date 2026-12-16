@@ -174,7 +174,7 @@ dependencies {
     implementation libs.androidx.cardview
     implementation libs.androidx.constraintlayout
     implementation libs.androidx.coordinatorlayout
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core
     implementation libs.androidx.fragment
     implementation libs.androidx.lifecycle.common
     implementation libs.androidx.lifecycle.process
@@ -286,6 +286,9 @@ dependencies {
     androidTestImplementation libs.mockwebserver
     androidTestImplementation libs.okhttp
     constraints {
+        // androidx.core only aligns core-ktx on runtime classpaths. Without this, compile classpaths get an older
+        // core-ktx from other AndroidX libraries, which duplicates the extensions now in core.
+        implementation("androidx.core:core-ktx:${libs.versions.androidx.core.get()}")
         implementation(libs.okio)  // needed to avoid picking up an older release transitively
     }
     androidTestImplementation libs.okio
