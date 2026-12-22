@@ -1,6 +1,6 @@
 [versions]
 # Android Components
-android-components = "164.0.20261221095020"
+android-components = "164.0.20261222095517"
 
 # AGP
 android-gradle-plugin = "9.5.3"
