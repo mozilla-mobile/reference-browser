@@ -39,7 +39,7 @@ androidx-test-uiautomator = "2.4.1"
 
 # Third Party Linting & Static Code Analysis
 dependency-analysis = "3.21.0"
-detekt = "2.0.0-alpha.7"
+detekt = "2.0.0-alpha.8"
 jspecify = "1.0.1"
 ktfmt = "0.65"
 spotless = "8.12.0"
